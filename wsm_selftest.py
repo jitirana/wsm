@@ -388,7 +388,12 @@ json.dump(dict(aircraft_24h=1, window_h=1, updated=int(time.time()), last=dict(t
           open(_cf, "w"))
 assert _wl.adsb24(_cf)["last_seen"]["place"] == dict(city=("<b>" * 30)[:60], state=None, country=None, cc=None, water=None)
 assert 'id="aLastO"' in _sh and 'id="osmCr"' in _sh
-for _fn in ("function place(", "function route(", "function photoFor(", "function photo(", "function fillDay("):    # every function the page calls
+_rs = _wl.radio_stats(dict(last15min=dict(start=0, end=900, messages=4500, local=dict(signal=-15.34, peak_signal=-3.1,
+                                         noise=-32.0, strong_signals=90, accepted=[4000, 500]))))    # ADS-B radio health
+assert _rs == dict(msg_rate=5.0, signal=-15.3, peak=-3.1, noise=-32.0, strong_pct=2.0) and _wl.radio_stats({}) is None
+assert _wl.radio_stats(dict(last15min=dict(messages=0, local=dict(noise=-999))))["noise"] is None
+assert 'id="aRx"' in _sh
+for _fn in ("function fillRx(", "function place(", "function route(", "function photoFor(", "function photo(", "function fillDay("):    # every function the page calls
     assert _fn in _sh, _fn
 json.dump(dict(aircraft_24h=7, window_h=5.2, updated=int(time.time())), open(_cf, "w"))
 assert _wl.adsb24(_cf) == dict(aircraft_24h=7, window_h=5.2) and _wl.adsb24(os.path.join(tmp, "none.json")) == {}
