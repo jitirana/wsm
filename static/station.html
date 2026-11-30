@@ -49,7 +49,8 @@ footer{color:var(--mute);font-size:13px;padding:20px 0 34px;border-top:1px solid
 .ph{display:block;margin-top:10px;border-radius:10px;overflow:hidden;background:var(--chip);aspect-ratio:3/2;max-width:100%}
 .ph img{display:block;width:100%;height:100%;object-fit:cover}
 .day{margin-top:12px;display:grid;gap:6px;font-size:14px}
-#aDayHours div{line-height:1.5}
+#aDayHours div,#aRx div{line-height:1.5}
+#aRx .good{color:var(--ok);font-weight:600}#aRx .bad{color:var(--warn);font-weight:600}
 .day .lbl{color:var(--mute);font-size:12px;text-transform:uppercase;letter-spacing:.05em}
 .rt{color:var(--ink);margin-top:2px}
 .cr{font-size:12px;margin-top:4px;color:var(--mute)}.cr a{color:var(--mute)}
@@ -89,6 +90,7 @@ footer{color:var(--mute);font-size:13px;padding:20px 0 34px;border-top:1px solid
     <div><div class="lbl">Farthest in 24 h</div><div id="aDayFar">–</div></div>
     <div><div class="lbl">Most seen airlines</div><div id="aDayAir">–</div></div>
     <div><div class="lbl">Aircraft per hour</div><div id="aDayHours">–</div></div>
+    <div><div class="lbl">Receiver</div><div id="aRx">–</div></div>
    </div></div>
   <div class="card"><div class="k">Last aircraft seen</div><div class="v" id="aLast">–</div><div class="s" id="aLastS">&nbsp;</div><div class="s rt hide" id="aLastO"></div><div class="s rt hide" id="aLastR"></div>
    <a class="ph hide" id="aLastPh" target="_blank" rel="noopener"><img id="aLastImg" alt="" referrerpolicy="origin"></a>
@@ -163,6 +165,21 @@ function place(id,r){
  else if(p)t="Over "+[p.city,p.state,p.cc&&p.cc!=="br"?p.country:null].filter(Boolean).join(", ");
  if(t==="Over ")t="";
  $(id+"O").textContent=t;$(id+"O").classList.toggle("hide",!t);return !!t}
+// health of the ADS-B radio (readsb, last 15 minutes): status, messages, signal, noise, strong signals
+function fillRx(ok,r){
+ const L=[],f=(v,u)=>v==null?"–":v.toLocaleString("en-US",{maximumFractionDigits:1}).replace("-","−")+u;
+ if(!ok)L.push("● Receiver offline");
+ else if(!r)L.push("● Receiving");
+ else{
+  L.push(r.msg_rate?"● Receiving":"● No messages in the last 15 min");
+  L.push(`Messages: ${f(r.msg_rate," /s")}`);
+  if(r.signal!=null)L.push(`Average signal: ${f(r.signal," dBFS")}`);
+  if(r.peak!=null)L.push(`Strongest signal: ${f(r.peak," dBFS")}`);
+  if(r.noise!=null)L.push(`Noise: ${f(r.noise," dBFS")}`);
+  if(r.strong_pct!=null)L.push(`Strong signals: ${f(r.strong_pct," %")}`+(r.strong_pct>10?" · gain may be too high":""));
+ }
+ $("aRx").replaceChildren(...L.map((t,i)=>{const e=document.createElement("div");e.textContent=t;
+  if(i===0)e.className=!ok||(r&&!r.msg_rate)?"bad":"good";return e}))}
 // scheduled route of the flight number (adsbdb.com via the Pi): "São Paulo (GRU) → Fortaleza (FOR)"
 function route(id,r){
  const rt=r&&r.route,end=e=>e?`${e.city||e.name||""}${e.iata||e.icao?` (${e.iata||e.icao})`:""}`.trim():"";
@@ -198,7 +215,12 @@ async function adsbDirect(){
  const now=+ac.now,n=ac.messages;
  if(typeof n==="number"){if(rate.t!=null&&now>rate.t&&n>=rate.n)rate.v=(n-rate.n)/(now-rate.t);rate.t=now;rate.n=n}
  const l1=(st.last1min||{}),m1=l1.messages_valid!=null?l1.messages_valid:l1.messages;if(typeof m1==="number"&&m1>0)rate.v=m1/60;
- const out={ok:true,aircraft:seen.length,with_pos:pos.length,msg_rate:rate.v==null?null:Math.round(rate.v*10)/10,farthest_km:fk==null?null:Math.round(fk)};
+ const l15=st.last15min||{},loc=l15.local||{},secs=l15.end&&l15.start?Math.max(1,l15.end-l15.start):900;
+ const m15=l15.messages_valid!=null?l15.messages_valid:l15.messages,acc=Array.isArray(loc.accepted)?loc.accepted.reduce((a,b)=>a+(+b||0),0):0;
+ const n1=v=>typeof v==="number"&&v>-100?Math.round(v*10)/10:null,base=acc||m15;
+ const radio=st.last15min?{msg_rate:typeof m15==="number"?Math.round(m15/secs*10)/10:null,signal:n1(loc.signal),peak:n1(loc.peak_signal),
+  noise:n1(loc.noise),strong_pct:typeof loc.strong_signals==="number"&&base?Math.round(1000*loc.strong_signals/base)/10:null}:null;
+ const out={ok:true,radio,aircraft:seen.length,with_pos:pos.length,msg_rate:rate.v==null?null:Math.round(rate.v*10)/10,farthest_km:fk==null?null:Math.round(fk)};
  if(far){const alt=far.alt_baro;out.farthest={flight:(far.flight||"").trim()||null,alt_ft:typeof alt==="number"?alt:null}}
  return out}
 function fillStatic(d){
@@ -245,7 +267,7 @@ async function load(){
  $("aLast").textContent=ls?acName(ls):"–";
  $("aLastS").textContent=ls?[when(ls.ts)].concat(acDetails(ls)).join(" · "):"waiting for the first aircraft";
  photoFor("aLast",ls);photoFor("aFar",fe);route("aLast",ls);route("aFar",fe);
- const pl1=place("aLast",ls),pl2=place("aFar",fe);$("osmCr").classList.toggle("hide",!(pl1||pl2));fillDay(ad.day||null);
+ const pl1=place("aLast",ls),pl2=place("aFar",fe);$("osmCr").classList.toggle("hide",!(pl1||pl2));fillDay(ad.day||null);fillRx(!!ad.ok,ad.radio||null);
  if(fe){$("aFarK").textContent="Farthest flight detected";$("aFar").textContent=km(fe.km);
   $("aFarS").textContent=[acName(fe)].concat(acDetails(fe).slice(0,1),[when(fe.ts)]).join(" · ")}
  if(!ad.ok){$("aNow").textContent="–";$("aNowS").textContent="receiver offline";if(!fe){$("aFar").textContent="–";$("aFarS").textContent=""}}

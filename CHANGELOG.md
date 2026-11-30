@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Landing page: the first ADS-B card shows the health of the ADS-B radio (readsb, last 15 minutes): status, messages per
+  second, mean and peak signal, noise and strong signals, with a hint when the gain may be too high. Nothing about the Pi.
 - Landing page: the last aircraft and the farthest one show where they were when heard ("Over Fortaleza, Ceará",
   "Over the Atlantic Ocean"), from OpenStreetMap's Nominatim, looked up by `tools/wsm_adsb24.py --contact` only when the
   position changes and cached. Credit: © OpenStreetMap contributors.

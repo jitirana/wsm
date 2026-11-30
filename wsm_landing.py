@@ -55,7 +55,7 @@ def adsb(json_dir):
     m1 = l1.get("messages_valid", l1.get("messages"))                # the name changed between readsb versions
     if isinstance(m1, (int, float)) and m1 > 0:                       # readsb: messages in the last minute
         _rate["value"] = m1 / 60.0
-    out = dict(ok=True, aircraft=len(seen), with_pos=len(pos),
+    out = dict(ok=True, aircraft=len(seen), with_pos=len(pos), radio=radio_stats(st),
                msg_rate=None if _rate["value"] is None else round(_rate["value"], 1),
                farthest_km=None if far_km is None else round(far_km))
     if far:
@@ -106,6 +106,25 @@ def _route(r):
             return None
         ends.append(e)
     return dict(origin=ends[0], destination=ends[1])
+
+
+def radio_stats(st):
+    """the ADS-B receiver's radio numbers from readsb's stats.json (last 15 minutes), the same ones graphs1090 shows:
+    dict(msg_rate, signal, peak, noise, strong_pct) or None. Nothing about the Pi (temperature, power) goes public."""
+    l15 = (st or {}).get("last15min")
+    if not isinstance(l15, dict):
+        return None
+    loc = l15.get("local") if isinstance(l15.get("local"), dict) else {}
+    secs = max(1.0, float(l15.get("end", 0) or 0) - float(l15.get("start", 0) or 0)) if l15.get("end") else 900.0
+    msgs = l15.get("messages_valid", l15.get("messages"))
+    acc = loc.get("accepted")
+    acc = sum(x for x in acc if isinstance(x, (int, float))) if isinstance(acc, list) else None
+    num = lambda v: round(float(v), 1) if isinstance(v, (int, float)) and not isinstance(v, bool) and v > -100 else None
+    strong = loc.get("strong_signals")
+    base = acc or (msgs if isinstance(msgs, (int, float)) else None)
+    return dict(msg_rate=round(msgs / secs, 1) if isinstance(msgs, (int, float)) else None,
+                signal=num(loc.get("signal")), peak=num(loc.get("peak_signal")), noise=num(loc.get("noise")),
+                strong_pct=round(100.0 * strong / base, 1) if isinstance(strong, (int, float)) and base else None)
 
 
 def adsb24(path):

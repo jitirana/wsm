@@ -115,6 +115,11 @@ The cards show "Route: Salvador (SSA) → São Paulo (GRU)"; it is the route on 
 usually but not always the one flown that day. Aircraft without an airline flight number get no route line.
 `--no-routes` turns the lookups off.
 
+**Receiver health.** The first card ends with the health of the ADS-B radio, from readsb's `stats.json` (last 15
+minutes): receiving or not, messages per second, mean and peak signal, noise and the share of strong signals (above
+10 % it adds "gain may be too high"). These are the radio numbers graphs1090 already shows; nothing about the Pi
+(temperature, power, load) is published, as health stays behind the key.
+
 **Where the aircraft was.** For the last aircraft and the farthest one, the same tool turns the aircraft's position at
 that moment into a place name with OpenStreetMap's Nominatim (`nominatim.openstreetmap.org/reverse`): city, state and
 country, or "Atlantic Ocean" when there is no land there. Nominatim asks for a contact, so this needs `--contact`; it
