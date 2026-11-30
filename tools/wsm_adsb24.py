@@ -5,28 +5,78 @@ usage:  python3 tools/wsm_adsb24.py [--json-dir /run/readsb] [--state ~/wsm/data
                                      [--out /var/www/station/adsb24.json]
 Run once a minute (deploy/wsm-adsb24.timer). Each run reads readsb's aircraft.json, remembers when every aircraft
 (ICAO hex address) was last heard, forgets the ones older than 24 h, and writes
-  {"aircraft_24h": N, "window_h": hours covered (< 24 right after the first start), "updated": unix time}
-The state file keeps the hex addresses only (the same public data the aircraft broadcast); nothing about the station.
+  {"aircraft_24h": N, "window_h": hours covered (< 24 right after the first start), "updated": unix time,
+   "last": the last aircraft heard, "farthest": the farthest aircraft ever heard with a position}
+"last" and "farthest" are dict(ts, flight, reg, type, hex, alt_m, speed_kmh[, km]); they stay after the aircraft is gone.
+The state file keeps only what the aircraft broadcast (and the distance in km); nothing about the station position.
 """
 import argparse
 import json
+import math
 import os
 import tempfile
 import time
 
 DAY = 86400
+MAX_KM = 600            # beyond the radio horizon of an airliner seen from the ground: a bad position, not a record
 
 
-def update(state, aircraft_json, now=None):
-    """state: {"first": ts, "seen": {hex: ts}} (changed in place) -> (count, window_h)"""
+def _ident(a):
+    def txt(k):
+        v = a.get(k)
+        return (str(v).strip()[:12] or None) if v is not None else None
+    return dict(flight=txt("flight"), reg=txt("r"), type=txt("t"), hex=(txt("hex") or "").lower() or None)
+
+
+def _alt_m(a):
+    alt = a.get("alt_baro", a.get("alt_geom"))                         # alt_baro is the string "ground" on the ground
+    return round(alt * 0.3048) if isinstance(alt, (int, float)) else None
+
+
+def _speed_kmh(a):
+    gs = a.get("gs")
+    return round(gs * 1.852) if isinstance(gs, (int, float)) else None
+
+
+def _dist_km(a, receiver):
+    if a.get("r_dst") is not None:
+        return float(a["r_dst"]) * 1.852                                   # readsb gives nautical miles
+    rx = receiver or {}
+    if rx.get("lat") is None or rx.get("lon") is None or a.get("lat") is None or a.get("lon") is None:
+        return None
+    r = math.pi / 180
+    la1, lo1, la2, lo2 = float(rx["lat"]) * r, float(rx["lon"]) * r, float(a["lat"]) * r, float(a["lon"]) * r
+    h = math.sin((la2 - la1) / 2) ** 2 + math.cos(la1) * math.cos(la2) * math.sin((lo2 - lo1) / 2) ** 2
+    return 12742.0 * math.asin(math.sqrt(h))
+
+
+def update(state, aircraft_json, now=None, receiver=None):
+    """state: {"first": ts, "seen": {hex: ts}, "last": {...}, "farthest": {...}} (changed in place) -> (count, window_h)"""
     now = float(now if now is not None else time.time())
     seen = state.setdefault("seen", {})
     state.setdefault("first", now)
     if aircraft_json and now - float(aircraft_json.get("now", 0)) < 120:      # readsb is running
+        live = []
         for a in aircraft_json.get("aircraft", []):
             h = str(a.get("hex") or "").lower()
             if h and not h.startswith("~") and float(a.get("seen", 999)) < 60:  # "~": non-ICAO (TIS-B) ids, not aircraft
                 seen[h] = now
+                live.append(a)
+        if live:
+            # the last aircraft heard: the freshest one that sent its flight number, else the freshest one
+            a = min(live, key=lambda a: (not (a.get("flight") or "").strip(), float(a.get("seen", 999))))
+            state["last"] = dict(ts=int(now - float(a.get("seen", 0))), **_ident(a), alt_m=_alt_m(a),
+                                 speed_kmh=_speed_kmh(a))
+        best = state.get("farthest") or {}
+        for a in live:
+            if a.get("lat") is None or float(a.get("seen_pos", 999)) >= 60:
+                continue
+            km = _dist_km(a, receiver)
+            if km is not None and km <= MAX_KM and km > float(best.get("km", -1)):
+                best = dict(ts=int(now - float(a.get("seen_pos", 0))), km=round(km, 1), **_ident(a), alt_m=_alt_m(a),
+                            speed_kmh=_speed_kmh(a))
+        if best:
+            state["farthest"] = best
     for h in [h for h, t in seen.items() if now - t > DAY]:
         del seen[h]
     window = min(DAY, now - float(state["first"])) / 3600.0
@@ -60,9 +110,11 @@ def main():
     os.makedirs(os.path.dirname(state_path), exist_ok=True)
     state = _read(state_path) or {}
     now = time.time()
-    n, window = update(state, _read(os.path.join(a.json_dir, "aircraft.json")), now)
+    n, window = update(state, _read(os.path.join(a.json_dir, "aircraft.json")), now,
+                       _read(os.path.join(a.json_dir, "receiver.json")))
     _write(state_path, state, 0o600)
-    _write(os.path.expanduser(a.out), dict(aircraft_24h=n, window_h=window, updated=int(now)))
+    _write(os.path.expanduser(a.out), dict(aircraft_24h=n, window_h=window, updated=int(now),
+                                           last=state.get("last"), farthest=state.get("farthest")))
 
 
 if __name__ == "__main__":

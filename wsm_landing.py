@@ -65,12 +65,29 @@ def adsb(json_dir):
     return out
 
 
+def _aircraft(d):
+    """one aircraft record of adsb24.json, reduced to the expected fields and types (None when not usable)"""
+    if not isinstance(d, dict) or not isinstance(d.get("ts"), (int, float)):
+        return None
+    out = dict(ts=int(d["ts"]))
+    for k in ("flight", "reg", "type", "hex"):
+        out[k] = str(d[k])[:12] if isinstance(d.get(k), str) and d[k] else None
+    for k in ("alt_m", "speed_kmh", "km"):
+        out[k] = d[k] if isinstance(d.get(k), (int, float)) and not isinstance(d.get(k), bool) else None
+    return out
+
+
 def adsb24(path):
-    """aircraft seen in the last 24 h, from tools/wsm_adsb24.py (run by a timer): dict(aircraft_24h, window_h) or {}"""
+    """from tools/wsm_adsb24.py (run by a timer): dict(aircraft_24h, window_h, last_seen, farthest_ever) or {}"""
     d = _read_json(path)
     if not d or time.time() - float(d.get("updated", 0)) > 600 or not isinstance(d.get("aircraft_24h"), int):
         return {}
-    return dict(aircraft_24h=d["aircraft_24h"], window_h=d.get("window_h"))
+    out = dict(aircraft_24h=d["aircraft_24h"], window_h=d.get("window_h"))
+    for src, dst in (("last", "last_seen"), ("farthest", "farthest_ever")):
+        r = _aircraft(d.get(src))
+        if r:
+            out[dst] = r
+    return out
 
 
 def _spot(s):

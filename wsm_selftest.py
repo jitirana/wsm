@@ -282,7 +282,26 @@ assert _a24.update(_st, _ac(_t0, ["a1", "a2"]), _t0) == (2, 0.0)
 assert _a24.update(_st, _ac(_t0 + 3600, ["a2", "a3"]), _t0 + 3600) == (3, 1.0)                     # same aircraft counted once
 assert _a24.update(_st, _ac(_t0, ["zz"]), _t0 + 3600 + 200) == (3, 1.1)                            # stale aircraft.json: ignored
 assert _a24.update(_st, None, _t0 + 86400 + 1800) == (2, 24.0)                                     # a1 forgotten after 24 h
-_cf = os.path.join(tmp, "adsb24.json"); json.dump(dict(aircraft_24h=7, window_h=5.2, updated=int(time.time())), open(_cf, "w"))
+_st2 = {}; _rx = dict(lat=-6.6, lon=-39.06)                     # last aircraft heard and farthest one ever
+_acs = dict(now=_t0, aircraft=[
+    dict(hex="e48001", flight="GLO2050 ", r="PR-GXA", t="B38M", seen=5, lat=-6.0, lon=-39.0, seen_pos=5, alt_baro=35000, gs=450),
+    dict(hex="e48002", seen=1, alt_baro="ground"),                                      # fresher, but no flight number
+    dict(hex="e48003", flight="AZU4100", seen=2, lat=-1.0, lon=-39.0, seen_pos=2, alt_baro=36000, gs=470)])  # ~620 km: bad
+_a24.update(_st2, _acs, _t0, _rx)
+_l, _f = _st2["last"], _st2["farthest"]
+assert _l["flight"] == "AZU4100" and _l["ts"] == _t0 - 2 and _l["alt_m"] == round(36000 * 0.3048) and _l["speed_kmh"] == 870
+assert _f["flight"] == "GLO2050" and _f["reg"] == "PR-GXA" and _f["type"] == "B38M" and 60 < _f["km"] < 70 and _f["alt_m"] == 10668
+_a24.update(_st2, dict(now=_t0 + 60, aircraft=[dict(hex="e48004", flight="TAM3000", seen=1, lat=-6.3, lon=-39.0, seen_pos=1,
+                                                     r_dst=10.0)]), _t0 + 60, _rx)
+assert _st2["farthest"]["flight"] == "GLO2050" and _st2["last"]["flight"] == "TAM3000"       # record kept, last updated
+_a24.update(_st2, None, _t0 + 3600, _rx); assert _st2["last"]["flight"] == "TAM3000"         # no aircraft: last one stays
+_cf = os.path.join(tmp, "adsb24.json")
+json.dump(dict(aircraft_24h=7, window_h=5.2, updated=int(time.time()), last=_st2["last"],
+               farthest=dict(_st2["farthest"], flight="<b>x</b>" * 9, km="far")), open(_cf, "w"))
+_r = _wl.adsb24(_cf)
+assert _r["last_seen"]["flight"] == "TAM3000" and len(_r["farthest_ever"]["flight"]) == 12 and _r["farthest_ever"]["km"] is None
+assert 'id="aLast"' in _sh and 'id="aFarK"' in _sh
+json.dump(dict(aircraft_24h=7, window_h=5.2, updated=int(time.time())), open(_cf, "w"))
 assert _wl.adsb24(_cf) == dict(aircraft_24h=7, window_h=5.2) and _wl.adsb24(os.path.join(tmp, "none.json")) == {}
 json.dump(dict(aircraft_24h=7, window_h=5.2, updated=int(time.time()) - 3600), open(_cf, "w")); assert _wl.adsb24(_cf) == {}
 assert 'id="aNowK"' in _sh and "/adsb24.json" in open(os.path.join(here, "static", "station.html")).read()
