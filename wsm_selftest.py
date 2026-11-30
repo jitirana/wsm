@@ -344,6 +344,26 @@ assert _wl.adsb24(_cf)["day"]["farthest"]["hex"] == "34604f"
 json.dump(dict(aircraft_24h=1, window_h=1, updated=int(time.time()), day=dict(_d, farthest=dict(km=1.0, hex="<b>"))), open(_cf, "w"))
 assert _wl.adsb24(_cf)["day"]["farthest"]["hex"] is None
 assert 'id="aDayBars"' in _sh and ".hide{display:none!important}" in _sh
+_ra = dict(response=dict(flightroute=dict(callsign="TAM3486",
+          origin=dict(iata_code="GRU", icao_code="SBGR", municipality="São Paulo", name="Guarulhos International"),
+          destination=dict(iata_code="FOR", icao_code="SBFZ", municipality="Fortaleza", name="Pinto Martins"))))
+assert _a24.route_from(_ra)["origin"]["iata"] == "GRU" and _a24.route_from(_ra)["destination"]["city"] == "Fortaleza"
+assert _a24.route_from(dict(response="unknown callsign")) is None and _a24.route_from(None) is None
+_rc = []
+def _rfake(url):
+    _rc.append(url)
+    if url.endswith("/TAM3486"):
+        return _ra
+    raise OSError("404")
+_st5 = dict(last=dict(flight="TAM3486", hex="e40001"), farthest=dict(flight="346045", hex="346045"))
+_a24.attach_routes(_st5, _t0, _rfake)
+assert _st5["last"]["route"]["destination"]["iata"] == "FOR" and _st5["farthest"]["route"] is None and len(_rc) == 1
+_a24.attach_routes(_st5, _t0 + 600, _rfake); assert len(_rc) == 1                       # cached for a day
+json.dump(dict(aircraft_24h=1, window_h=1, updated=int(time.time()), last=dict(_st5["last"], ts=_t0),
+               farthest=dict(ts=_t0, km=1.0, route=dict(origin=dict(iata="<b>" * 30), destination="x"))), open(_cf, "w"))
+_r = _wl.adsb24(_cf)
+assert _r["last_seen"]["route"]["origin"]["city"] == "São Paulo" and _r["farthest_ever"]["route"] is None
+assert 'id="aLastR"' in _sh and 'id="aFarR"' in _sh
 json.dump(dict(aircraft_24h=7, window_h=5.2, updated=int(time.time())), open(_cf, "w"))
 assert _wl.adsb24(_cf) == dict(aircraft_24h=7, window_h=5.2) and _wl.adsb24(os.path.join(tmp, "none.json")) == {}
 json.dump(dict(aircraft_24h=7, window_h=5.2, updated=int(time.time()) - 3600), open(_cf, "w")); assert _wl.adsb24(_cf) == {}

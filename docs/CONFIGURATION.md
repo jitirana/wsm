@@ -108,6 +108,13 @@ farthest flight of the last 24 h, the four airlines seen most (from the 3-letter
 number; the page shows the name of the common ones), the number of different aircraft in each of the last 24 hours, and
 how many sent a flight number. After an update these numbers fill in over the following day.
 
+**Flight routes.** ADS-B carries no origin or destination, so for the last aircraft and the farthest one the same tool
+asks adsbdb.com (`api.adsbdb.com/v0/callsign/<flight number>`, free, no key) for the scheduled route of the flight
+number, caches it a day and stores it in `adsb24.json` (`route`: origin and destination with IATA/ICAO code and city).
+The cards show "Route: Salvador (SSA) → São Paulo (GRU)"; it is the route on record for that flight number, which is
+usually but not always the one flown that day. Aircraft without an airline flight number get no route line.
+`--no-routes` turns the lookups off.
+
 **Aircraft photos.** The last aircraft and the farthest one show a photo of the airframe from planespotters.net's
 public API (`api.planespotters.net/pub/photos/hex/<ICAO address>`), with "Photo © photographer / planespotters.net" and a
 link to the photo, as planespotters.net asks; nothing is copied to the Pi. planespotters.net answers web pages (the browser

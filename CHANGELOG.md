@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Landing page: the last aircraft and the farthest one show the scheduled route of their flight number (origin and
+  destination from adsbdb.com, looked up by `tools/wsm_adsb24.py` and cached a day; `--no-routes` turns it off).
 - Landing page: "Farthest in 24 h" shows the ICAO address when that aircraft sent no flight number.
 - Landing page: the first ADS-B card also shows the farthest flight of the last 24 h, the airlines seen most and a small
   chart of aircraft per hour (`day` in `adsb24.json`, kept by `tools/wsm_adsb24.py`). Fixed: an aircraft photo that does

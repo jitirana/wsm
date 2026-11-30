@@ -81,7 +81,24 @@ def _aircraft(d):
                             by=str(p["by"])[:60] if isinstance(p.get("by"), str) and p["by"] else None)
     else:
         out["photo"] = None
+    out["route"] = _route(d.get("route"))
     return out
+
+
+def _route(r):
+    """dict(origin, destination) of dict(iata, icao, city, name) with short strings only, or None"""
+    if not isinstance(r, dict):
+        return None
+    ends = []
+    for k in ("origin", "destination"):
+        e = r.get(k)
+        if not isinstance(e, dict):
+            return None
+        e = {f: str(e[f])[:40] if isinstance(e.get(f), str) and e[f] else None for f in ("iata", "icao", "city", "name")}
+        if not (e["iata"] or e["icao"]):
+            return None
+        ends.append(e)
+    return dict(origin=ends[0], destination=ends[1])
 
 
 def adsb24(path):
