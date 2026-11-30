@@ -346,11 +346,13 @@ json.dump(dict(aircraft_24h=1, window_h=1, updated=int(time.time()), day=dict(_d
 assert _wl.adsb24(_cf)["day"]["farthest"]["hex"] == "34604f"
 json.dump(dict(aircraft_24h=1, window_h=1, updated=int(time.time()), day=dict(_d, farthest=dict(km=1.0, hex="<b>"))), open(_cf, "w"))
 assert _wl.adsb24(_cf)["day"]["farthest"]["hex"] is None
-assert 'id="aDayBars"' in _sh and ".hide{display:none!important}" in _sh
+assert 'id="aDayHours"' in _sh and ".hide{display:none!important}" in _sh
 _ra = dict(response=dict(flightroute=dict(callsign="TAM3486",
           origin=dict(iata_code="GRU", icao_code="SBGR", municipality="São Paulo", name="Guarulhos International"),
           destination=dict(iata_code="FOR", icao_code="SBFZ", municipality="Fortaleza", name="Pinto Martins"))))
 assert _a24.route_from(_ra)["origin"]["iata"] == "GRU" and _a24.route_from(_ra)["destination"]["city"] == "Fortaleza"
+assert _a24.tidy_place("Rio De Janeiro") == "Rio de Janeiro" and _a24.tidy_place("São José Dos Campos") == "São José dos Campos"
+assert _a24.tidy_place("De Kooy") == "De Kooy" and _a24.tidy_place("") is None
 assert _a24.route_from(dict(response="unknown callsign")) is None and _a24.route_from(None) is None
 _rc = []
 def _rfake(url):

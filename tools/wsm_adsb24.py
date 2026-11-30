@@ -187,6 +187,15 @@ def attach_photos(state, now, fetch):
             del cache[h]
 
 
+_LOWER = {"de", "da", "do", "das", "dos", "e", "del", "la", "las", "los", "y", "di", "du", "des", "van", "von"}
+
+
+def tidy_place(name):
+    """'Rio De Janeiro' -> 'Rio de Janeiro', 'São José Dos Campos' -> 'São José dos Campos' (connectors in lower case)"""
+    words = (name or "").split()
+    return " ".join(w if i == 0 or w.lower() not in _LOWER else w.lower() for i, w in enumerate(words)) or None
+
+
 def route_from(answer):
     """adsbdb.com answer -> dict(origin, destination), each dict(iata, icao, city, name), or None"""
     try:
@@ -200,6 +209,7 @@ def route_from(answer):
             return None
         out = {k: (str(e[src]).strip()[:40] or None) if isinstance(e.get(src), str) else None
                for k, src in (("iata", "iata_code"), ("icao", "icao_code"), ("city", "municipality"), ("name", "name"))}
+        out["city"], out["name"] = tidy_place(out["city"]), tidy_place(out["name"])
         return out if out["iata"] or out["icao"] else None
     o, d = end(ends[0]), end(ends[1])
     return dict(origin=o, destination=d) if o and d else None
