@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Landing page: "Farthest in 24 h" shows the ICAO address when that aircraft sent no flight number.
 - Landing page: the first ADS-B card also shows the farthest flight of the last 24 h, the airlines seen most and a small
   chart of aircraft per hour (`day` in `adsb24.json`, kept by `tools/wsm_adsb24.py`). Fixed: an aircraft photo that does
   not load no longer leaves an empty box (the `.hide` rule lost to `.ph`).

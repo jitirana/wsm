@@ -124,7 +124,8 @@ def day_summary(state, now=None):
     """the last 24 h for the first card: dict(farthest, airlines, hourly, flights)"""
     now = float(now if now is not None else time.time())
     info, hours = state.get("info") or {}, state.get("hours") or {}
-    far = max((i for i in info.values() if i.get("km") is not None), key=lambda i: i["km"], default=None)
+    far_hex = max((h for h, i in info.items() if i.get("km") is not None), key=lambda h: info[h]["km"], default=None)
+    far = info[far_hex] if far_hex else None
     count = {}
     for i in info.values():
         m = AIRLINE.match(i.get("f") or "")
@@ -133,7 +134,7 @@ def day_summary(state, now=None):
     top = sorted(count.items(), key=lambda kv: (-kv[1], kv[0]))[:4]
     cur = int(now // 3600 * 3600)
     hourly = [len(hours.get(str(cur - k * 3600), [])) for k in range(23, -1, -1)]
-    return dict(farthest=None if far is None else dict(flight=far.get("f"), km=far["km"], ts=far.get("kt")),
+    return dict(farthest=None if far is None else dict(flight=far.get("f"), hex=far_hex, km=far["km"], ts=far.get("kt")),
                 airlines=[[c, n] for c, n in top], hourly=hourly, flights=sum(1 for i in info.values() if i.get("f")))
 
 

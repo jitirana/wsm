@@ -331,12 +331,18 @@ _a24.update(_st3, dict(now=_t0 + 7200, aircraft=[dict(hex="a3", flight="GLO1513"
             _t0 + 7200, _rx)
 _d = _a24.day_summary(_st3, _t0 + 7200)
 assert _d["airlines"] == [["AZU", 2], ["GLO", 1]] and _d["flights"] == 4                   # "PRABC" is no airline
-assert _d["farthest"]["flight"] == "GLO1513" and 170 < _d["farthest"]["km"] < 180
+assert _d["farthest"]["flight"] == "GLO1513" and _d["farthest"]["hex"] == "a3" and 170 < _d["farthest"]["km"] < 180
+_st4 = {}; _a24.update(_st4, dict(now=_t0, aircraft=[dict(hex="34604f", seen=1, lat=-6.0, lon=-39.0, seen_pos=1)]), _t0, _rx)
+assert _a24.day_summary(_st4, _t0)["farthest"]["hex"] == "34604f" and _a24.day_summary(_st4, _t0)["farthest"]["flight"] is None
 assert len(_d["hourly"]) == 24 and _d["hourly"][-1] == 1 and _d["hourly"][-3] == 4 and sum(_d["hourly"]) == 5
 _a24.update(_st3, None, _t0 + 7200 + 86400 + 60, _rx)                                        # a day later: all forgotten
 assert _st3["info"] == {} and _st3["hours"] == {} and _a24.day_summary(_st3, _t0 + 7200 + 86400 + 60)["farthest"] is None
 json.dump(dict(aircraft_24h=1, window_h=1, updated=int(time.time()), day=dict(_d, airlines=[["AZU", 2], [1, "x"]])), open(_cf, "w"))
 assert _wl.adsb24(_cf)["day"]["airlines"] == [["AZU", 2]] and _wl.adsb24(_cf)["day"]["farthest"]["flight"] == "GLO1513"
+json.dump(dict(aircraft_24h=1, window_h=1, updated=int(time.time()), day=dict(_d, farthest=dict(km=299.0, hex="34604F"))), open(_cf, "w"))
+assert _wl.adsb24(_cf)["day"]["farthest"]["hex"] == "34604f"
+json.dump(dict(aircraft_24h=1, window_h=1, updated=int(time.time()), day=dict(_d, farthest=dict(km=1.0, hex="<b>"))), open(_cf, "w"))
+assert _wl.adsb24(_cf)["day"]["farthest"]["hex"] is None
 assert 'id="aDayBars"' in _sh and ".hide{display:none!important}" in _sh
 json.dump(dict(aircraft_24h=7, window_h=5.2, updated=int(time.time())), open(_cf, "w"))
 assert _wl.adsb24(_cf) == dict(aircraft_24h=7, window_h=5.2) and _wl.adsb24(os.path.join(tmp, "none.json")) == {}

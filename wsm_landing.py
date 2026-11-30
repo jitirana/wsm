@@ -111,7 +111,9 @@ def _day(d):
     f = d.get("farthest")
     far = None
     if isinstance(f, dict) and _num(f.get("km")) is not None:
+        hx = str(f.get("hex") or "").lower()
         far = dict(km=f["km"], flight=str(f["flight"])[:12] if isinstance(f.get("flight"), str) and f["flight"] else None,
+                   hex=hx if len(hx) == 6 and all(c in "0123456789abcdef" for c in hx) else None,
                    ts=int(f["ts"]) if _num(f.get("ts")) is not None else None)
     airlines = [[str(a[0])[:3], int(a[1])] for a in (d.get("airlines") or [])[:4]
                 if isinstance(a, list) and len(a) == 2 and isinstance(a[0], str) and _num(a[1]) is not None]
