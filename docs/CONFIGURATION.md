@@ -79,8 +79,8 @@ adsb:
   json_dir: /run/readsb     # where readsb writes aircraft.json, receiver.json, stats.json
 ```
 
-The page refreshes every 30 s from `/api/landing` (cached for 30 s on the server). The ADS-B numbers (aircraft now, messages
-per second, farthest aircraft) need readsb on the same computer; without it that section shows "receiver offline".
+The page refreshes every 30 s from `/api/landing` (cached for 30 s on the server). The ADS-B numbers (aircraft seen, last
+aircraft seen, farthest flight detected) need readsb on the same computer; without it that section shows "receiver offline".
 
 **While WSM is switched off** (for example only ADS-B running), lighttpd can serve the same page: run
 `python3 tools/wsm_landing_snapshot.py -c ~/wsm/wsm.yaml` (writes `station.html`, `favicon.svg` and `landing.json` into
@@ -94,6 +94,13 @@ page uses `/api/landing` again by itself.
 24 hours. readsb does not keep that number, so `tools/wsm_adsb24.py` runs once a minute (`deploy/wsm-adsb24.service` and
 `.timer`), reads `/run/readsb/aircraft.json` and writes `/var/www/station/adsb24.json` (`adsb.count_file` in `wsm.yaml`
 for WSM). Right after the first start the card says "last N h" until a whole day has been counted.
+
+**Last aircraft seen and farthest flight detected.** The same tool keeps the last aircraft heard (the freshest one that sent
+its flight number) and the farthest aircraft ever heard with a position, and writes both into `adsb24.json` (`last` and
+`farthest`: time, flight, registration and type when readsb knows them, altitude in m, speed in km/h, and the distance for
+the farthest). Positions beyond 600 km are ignored as bad decodes. Both stay on the page after the aircraft is gone. Until
+the tool has seen a position, the third card shows the farthest aircraft in range now. To restart the record, stop the
+timer, delete `farthest` from `~/wsm/data/adsb24_state.json` and start the timer again.
 
 ## Radio
 

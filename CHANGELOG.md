@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- Landing page: the ADS-B cards "Messages per second" and "Farthest aircraft now" became "Last aircraft seen" (date and time,
+  flight, altitude in m, speed in km/h, type) and "Farthest flight detected" (the record distance, with flight, altitude and
+  date). `tools/wsm_adsb24.py` keeps both in `adsb24.json`; positions beyond 600 km are ignored as bad decodes.
 - Landing page: the first ADS-B card shows the different aircraft heard in the last 24 h (with "N in range now" below).
   `tools/wsm_adsb24.py`, run every minute by `deploy/wsm-adsb24.timer`, keeps the count in `adsb24.json`; both the
   lighttpd copy and `/api/landing` (WSM) read it.
