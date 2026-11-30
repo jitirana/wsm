@@ -42,11 +42,17 @@ ul{margin:6px 0 0;padding-left:20px}li{margin:3px 0}
 .links{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:6px}
 footer{color:var(--mute);font-size:13px;padding:20px 0 34px;border-top:1px solid var(--line);margin-top:30px}
 .muted{color:var(--mute)}
-.hide{display:none}
+.hide{display:none!important}
 .notice{background:var(--card);border:1px solid var(--warn);border-left:5px solid var(--warn);border-radius:10px;padding:10px 14px;margin:0 0 14px;max-width:760px}
 .notice b{color:var(--warn)}
 .ph{display:block;margin-top:10px;border-radius:10px;overflow:hidden;background:var(--chip);aspect-ratio:3/2;max-width:100%}
 .ph img{display:block;width:100%;height:100%;object-fit:cover}
+.day{margin-top:12px;display:grid;gap:6px;font-size:14px}
+.day .lbl{color:var(--mute);font-size:12px;text-transform:uppercase;letter-spacing:.05em}
+.bars{display:flex;align-items:flex-end;gap:2px;height:56px;margin-top:4px}
+.bars i{flex:1;background:var(--acc);border-radius:2px 2px 0 0;min-height:2px;opacity:.85}
+.bars i.z{background:var(--line);opacity:1}
+.axis{display:flex;justify-content:space-between;color:var(--mute);font-size:12px}
 .cr{font-size:12px;margin-top:4px;color:var(--mute)}.cr a{color:var(--mute)}
 </style>
 </head><body>
@@ -79,7 +85,13 @@ footer{color:var(--mute);font-size:13px;padding:20px 0 34px;border-top:1px solid
  <p class="lead">Airliners broadcast their position, altitude and speed on 1090 MHz several times a second. This station receives those
  messages and shares them with flight-tracking networks, helping them cover the region.</p>
  <div class="grid">
-  <div class="card"><div class="k" id="aNowK">Aircraft in range now</div><div class="v" id="aNow">–</div><div class="s" id="aNowS">&nbsp;</div></div>
+  <div class="card"><div class="k" id="aNowK">Aircraft in range now</div><div class="v" id="aNow">–</div><div class="s" id="aNowS">&nbsp;</div>
+   <div class="day hide" id="aDay">
+    <div><div class="lbl">Farthest in 24 h</div><div id="aDayFar">–</div></div>
+    <div><div class="lbl">Most seen airlines</div><div id="aDayAir">–</div></div>
+    <div><div class="lbl">Aircraft per hour</div><div class="bars" id="aDayBars"></div>
+     <div class="axis"><span>24 h ago</span><span id="aDayMax"></span><span>now</span></div></div>
+   </div></div>
   <div class="card"><div class="k">Last aircraft seen</div><div class="v" id="aLast">–</div><div class="s" id="aLastS">&nbsp;</div>
    <a class="ph hide" id="aLastPh" target="_blank" rel="noopener"><img id="aLastImg" alt="" referrerpolicy="origin"></a>
    <div class="cr hide" id="aLastCr"><a id="aLastCrA" target="_blank" rel="noopener"></a></div></div>
@@ -116,14 +128,28 @@ const acDetails=r=>[r.alt_m!=null?r.alt_m.toLocaleString("en-US")+" m":null,r.sp
  r.type||null,r.flight&&r.reg?r.reg:null].filter(Boolean);
 // aircraft photo thumbnail from planespotters.net, with the photographer's credit and a link to the photo page
 function photo(id,r){
- const p=r&&r.photo,ok=p&&/^https:\/\/t\.plnspttrs\.net\//.test(p.src||"")&&/^https:\/\/www\.planespotters\.net\//.test(p.link||"")&&!badImg.has(p.src);
+ const p=r&&r.photo,ok=p&&/^https:\/\/t\.plnspttrs\.net\//.test(p.src||"")&&/^https:\/\/www\.planespotters\.net\//.test(p.link||"")&&!(Date.now()-(badImg.get(p.src)||0)<120000);
  $(id+"Ph").classList.toggle("hide",!ok);$(id+"Cr").classList.toggle("hide",!ok);
  if(!ok)return;
- if($(id+"Img").getAttribute("src")!==p.src){$(id+"Img").src=p.src;$(id+"Img").alt="Photo of "+acName(r)}
+ const img=$(id+"Img"),retry=badImg.delete(p.src);
+ if(img.getAttribute("src")!==p.src||retry){img.removeAttribute("src");img.src=p.src;img.alt="Photo of "+acName(r)}
  $(id+"Ph").href=p.link;$(id+"CrA").href=p.link;
  $(id+"CrA").textContent="Photo © "+(p.by||"unknown")+" / planespotters.net"}
 // a thumbnail that does not load (removed photo, blocked request): hide the empty box and its credit
-const badImg=new Set();
+const AIRLINES={AZU:"Azul",TAM:"LATAM",LAN:"LATAM",LPE:"LATAM",GLO:"Gol",PTB:"Voepass",TAP:"TAP",AFR:"Air France",
+ KLM:"KLM",IBE:"Iberia",DLH:"Lufthansa",BAW:"British Airways",AAL:"American",UAL:"United",DAL:"Delta",CMP:"Copa",
+ ARG:"Aerolíneas Argentinas",AVA:"Avianca",UAE:"Emirates",QTR:"Qatar",ETH:"Ethiopian",RAM:"Royal Air Maroc",
+ ITY:"ITA",SWR:"Swiss",THY:"Turkish",ACA:"Air Canada",AEA:"Air Europa",FDX:"FedEx",UPS:"UPS",ABJ:"Abaeté",TTL:"Total"};
+// the last 24 h under the first card: farthest flight, most seen airlines, aircraft per hour
+function fillDay(day){
+ $("aDay").classList.toggle("hide",!day);if(!day)return;
+ const f=day.farthest;$("aDayFar").textContent=f?[km(f.km),f.flight].filter(Boolean).join(" · "):"no position yet";
+ const al=day.airlines||[];$("aDayAir").textContent=al.length?al.map(a=>(AIRLINES[a[0]]||a[0])+" "+a[1]).join(" · "):"–";
+ const h=(day.hourly||[]).slice(-24),mx=Math.max(1,...h),bars=$("aDayBars");
+ bars.replaceChildren(...h.map((n,i)=>{const b=document.createElement("i");b.style.height=Math.round(100*n/mx)+"%";
+  if(!n)b.classList.add("z");const k=h.length-1-i;b.title=`${n} aircraft, `+(k?`${k} h ago`:"this hour");return b}));
+ $("aDayMax").textContent=h.length?"max "+Math.max(0,...h)+"/h":""}
+const badImg=new Map();                       // thumbnail address -> when it failed (tried again 2 minutes later)
 // no photo from the Pi: ask planespotters.net from this browser (it answers web pages; once per aircraft per visit)
 const photoCache=new Map();
 function photoFor(id,r){
@@ -135,7 +161,7 @@ function photoFor(id,r){
   const p=j&&(j.photos||[])[0],t=p&&(p.thumbnail_large||p.thumbnail||{});
   const v=p?{src:String(t.src||""),link:String(p.link||""),by:String(p.photographer||"").slice(0,60)}:null;
   photoCache.set(r.hex,v);photo(id,Object.assign({},r,{photo:v}))}).catch(()=>{})}
-for(const id of ["aLast","aFar"])$(id+"Img").addEventListener("error",()=>{badImg.add($(id+"Img").getAttribute("src"));
+for(const id of ["aLast","aFar"])$(id+"Img").addEventListener("error",()=>{badImg.set($(id+"Img").getAttribute("src"),Date.now());
  $(id+"Ph").classList.add("hide");$(id+"Cr").classList.add("hide")});
 const safeUrl=u=>/^https?:\/\//i.test(String(u||""))?String(u):"#";
 let filled=false,offline=false;
@@ -177,7 +203,7 @@ async function load(){
  try{d=await getJSON("/api/landing");offline=false}            // WSM is running and serves the page
  catch(e){try{d=await getJSON("/landing.json");offline=!!d.wsm_offline}catch(e2){$("liveTxt").textContent="station data not available right now";return}
   if(!offline||!(d.adsb||{}).ok){try{d.adsb=await adsbDirect()}catch(e3){d.adsb={ok:false}}}
-  try{const c=await getJSON("/adsb24.json");if(Date.now()/1000-(+c.updated||0)<600){d.adsb.aircraft_24h=c.aircraft_24h;d.adsb.window_h=c.window_h;
+  try{const c=await getJSON("/adsb24.json");if(Date.now()/1000-(+c.updated||0)<600){d.adsb.aircraft_24h=c.aircraft_24h;d.adsb.window_h=c.window_h;if(c.day&&typeof c.day==="object")d.adsb.day=c.day;
    if(c.last&&typeof c.last.ts==="number")d.adsb.last_seen=c.last;if(c.farthest&&typeof c.farthest.ts==="number")d.adsb.farthest_ever=c.farthest}}catch(e4){}}
  if(!filled)fillStatic(d);
  const w=d.wspr||{},on=(w.listening||[]).find(r=>r.state==="listening");
@@ -199,7 +225,7 @@ async function load(){
  const ls=ad.last_seen,fe=ad.farthest_ever;
  $("aLast").textContent=ls?acName(ls):"–";
  $("aLastS").textContent=ls?[when(ls.ts)].concat(acDetails(ls)).join(" · "):"waiting for the first aircraft";
- photoFor("aLast",ls);photoFor("aFar",fe);
+ photoFor("aLast",ls);photoFor("aFar",fe);fillDay(ad.day||null);
  if(fe){$("aFarK").textContent="Farthest flight detected";$("aFar").textContent=km(fe.km);
   $("aFarS").textContent=[acName(fe)].concat(acDetails(fe).slice(0,1),[when(fe.ts)]).join(" · ")}
  if(!ad.ok){$("aNow").textContent="–";$("aNowS").textContent="receiver offline";if(!fe){$("aFar").textContent="–";$("aFarS").textContent=""}}

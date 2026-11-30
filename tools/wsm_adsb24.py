@@ -18,6 +18,7 @@ The state file keeps only what the aircraft broadcast (and the distance in km); 
 import argparse
 import json
 import math
+import re
 import os
 import tempfile
 import time
@@ -79,20 +80,61 @@ def update(state, aircraft_json, now=None, receiver=None):
             a = min(live, key=lambda a: (not (a.get("flight") or "").strip(), float(a.get("seen", 999))))
             state["last"] = dict(ts=int(now - float(a.get("seen", 0))), **_ident(a), alt_m=_alt_m(a),
                                  speed_kmh=_speed_kmh(a))
+        info, hours = state.setdefault("info", {}), state.setdefault("hours", {})
+        hour = hours.setdefault(str(int(now // 3600 * 3600)), [])
+        for a in live:                                                    # per aircraft of the last 24 h, for "day"
+            h = str(a.get("hex")).lower()
+            i = info.setdefault(h, {})
+            f = (a.get("flight") or "").strip()[:12]
+            if f:
+                i["f"] = f
+            if h not in hour:
+                hour.append(h)
         best = state.get("farthest") or {}
         for a in live:
             if a.get("lat") is None or float(a.get("seen_pos", 999)) >= 60:
                 continue
             km = _dist_km(a, receiver)
-            if km is not None and km <= MAX_KM and km > float(best.get("km", -1)):
+            if km is None or km > MAX_KM:
+                continue
+            i = info[str(a.get("hex")).lower()]
+            if km > float(i.get("km", -1)):
+                i["km"], i["kt"] = round(km, 1), int(now - float(a.get("seen_pos", 0)))
+            if km > float(best.get("km", -1)):
                 best = dict(ts=int(now - float(a.get("seen_pos", 0))), km=round(km, 1), **_ident(a), alt_m=_alt_m(a),
                             speed_kmh=_speed_kmh(a))
         if best:
             state["farthest"] = best
     for h in [h for h, t in seen.items() if now - t > DAY]:
         del seen[h]
+    info = state.get("info") or {}
+    for h in [h for h in info if h not in seen]:
+        del info[h]
+    hours = state.get("hours") or {}
+    for k in [k for k in hours if now - float(k) >= DAY]:
+        del hours[k]
     window = min(DAY, now - float(state["first"])) / 3600.0
     return len(seen), round(window, 1)
+
+
+AIRLINE = re.compile(r"^([A-Z]{3})[0-9]")         # airline flight numbers: 3-letter ICAO airline code + digits
+
+
+def day_summary(state, now=None):
+    """the last 24 h for the first card: dict(farthest, airlines, hourly, flights)"""
+    now = float(now if now is not None else time.time())
+    info, hours = state.get("info") or {}, state.get("hours") or {}
+    far = max((i for i in info.values() if i.get("km") is not None), key=lambda i: i["km"], default=None)
+    count = {}
+    for i in info.values():
+        m = AIRLINE.match(i.get("f") or "")
+        if m:
+            count[m.group(1)] = count.get(m.group(1), 0) + 1
+    top = sorted(count.items(), key=lambda kv: (-kv[1], kv[0]))[:4]
+    cur = int(now // 3600 * 3600)
+    hourly = [len(hours.get(str(cur - k * 3600), [])) for k in range(23, -1, -1)]
+    return dict(farthest=None if far is None else dict(flight=far.get("f"), km=far["km"], ts=far.get("kt")),
+                airlines=[[c, n] for c, n in top], hourly=hourly, flights=sum(1 for i in info.values() if i.get("f")))
 
 
 def _fetch(url, contact):
@@ -171,7 +213,8 @@ def main():
         attach_photos(state, now, lambda url: _fetch(url, a.contact))
     _write(state_path, state, 0o600)
     _write(os.path.expanduser(a.out), dict(aircraft_24h=n, window_h=window, updated=int(now),
-                                           last=state.get("last"), farthest=state.get("farthest")))
+                                           last=state.get("last"), farthest=state.get("farthest"),
+                                           day=day_summary(state, now)))
 
 
 if __name__ == "__main__":

@@ -102,6 +102,12 @@ the farthest). Positions beyond 600 km are ignored as bad decodes. Both stay on 
 the tool has seen a position, the third card shows the farthest aircraft in range now. To restart the record, stop the
 timer, delete `farthest` from `~/wsm/data/adsb24_state.json` and start the timer again.
 
+**The last 24 hours under the first card.** The same tool also keeps, for every aircraft of the last 24 h, its flight
+number and farthest distance, and which clock hours it was heard in. It writes a `day` summary into `adsb24.json`: the
+farthest flight of the last 24 h, the four airlines seen most (from the 3-letter ICAO code at the start of the flight
+number; the page shows the name of the common ones), the number of different aircraft in each of the last 24 hours, and
+how many sent a flight number. After an update these numbers fill in over the following day.
+
 **Aircraft photos.** The last aircraft and the farthest one show a photo of the airframe from planespotters.net's
 public API (`api.planespotters.net/pub/photos/hex/<ICAO address>`), with "Photo © photographer / planespotters.net" and a
 link to the photo, as planespotters.net asks; nothing is copied to the Pi. planespotters.net answers web pages (the browser
