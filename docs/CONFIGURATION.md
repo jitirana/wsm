@@ -102,14 +102,15 @@ the farthest). Positions beyond 600 km are ignored as bad decodes. Both stay on 
 the tool has seen a position, the third card shows the farthest aircraft in range now. To restart the record, stop the
 timer, delete `farthest` from `~/wsm/data/adsb24_state.json` and start the timer again.
 
-**Aircraft photos.** When the last aircraft or the farthest one changes, the same tool asks planespotters.net's public API
-(`api.planespotters.net/pub/photos/hex/<ICAO address>`) for a photo of that airframe and stores the thumbnail address, the
-link to the photo page and the photographer in `adsb24.json`. Answers are cached in the state file (a week when there is a
-photo, a day when there is none or the API did not answer), so it asks a few times an hour at most. The page loads the
-thumbnail straight from planespotters.net (`t.plnspttrs.net`, allowed in WSM's Content-Security-Policy) and shows
-"Photo © photographer / planespotters.net" with a link to the photo, as planespotters.net asks; nothing is copied to the
-Pi. Many small and business aircraft have no photo: then the card has none. To turn the lookups off, add `--no-photos` to
-`ExecStart` in `wsm-adsb24.service`.
+**Aircraft photos.** The last aircraft and the farthest one show a photo of the airframe from planespotters.net's
+public API (`api.planespotters.net/pub/photos/hex/<ICAO address>`), with "Photo © photographer / planespotters.net" and a
+link to the photo, as planespotters.net asks; nothing is copied to the Pi. planespotters.net answers web pages (the browser
+sends the page's address) and servers that identify themselves with a contact, so by default the landing page asks it from
+the visitor's browser, once per aircraft per visit. To have the Pi look the photos up instead (and store them in
+`adsb24.json`, cached a week, a day when there is none), add `--contact <your URL or e-mail>` to `ExecStart` in
+`wsm-adsb24.service`; the contact goes to planespotters.net in the User-Agent. WSM's Content-Security-Policy allows
+`api.planespotters.net` (requests) and `t.plnspttrs.net` (thumbnails). Many small and business aircraft have no photo:
+then the card has none.
 
 ## Radio
 

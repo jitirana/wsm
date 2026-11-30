@@ -124,6 +124,17 @@ function photo(id,r){
  $(id+"CrA").textContent="Photo © "+(p.by||"unknown")+" / planespotters.net"}
 // a thumbnail that does not load (removed photo, blocked request): hide the empty box and its credit
 const badImg=new Set();
+// no photo from the Pi: ask planespotters.net from this browser (it answers web pages; once per aircraft per visit)
+const photoCache=new Map();
+function photoFor(id,r){
+ if(!r||r.photo||!/^[0-9a-f]{6}$/.test(r.hex||""))return photo(id,r);
+ const c=photoCache.get(r.hex);
+ if(c!==undefined)return photo(id,Object.assign({},r,{photo:c}));
+ photo(id,null);photoCache.set(r.hex,null);
+ fetch("https://api.planespotters.net/pub/photos/hex/"+r.hex,{mode:"cors",credentials:"omit"}).then(x=>x.ok?x.json():null).then(j=>{
+  const p=j&&(j.photos||[])[0],t=p&&(p.thumbnail_large||p.thumbnail||{});
+  const v=p?{src:String(t.src||""),link:String(p.link||""),by:String(p.photographer||"").slice(0,60)}:null;
+  photoCache.set(r.hex,v);photo(id,Object.assign({},r,{photo:v}))}).catch(()=>{})}
 for(const id of ["aLast","aFar"])$(id+"Img").addEventListener("error",()=>{badImg.add($(id+"Img").getAttribute("src"));
  $(id+"Ph").classList.add("hide");$(id+"Cr").classList.add("hide")});
 const safeUrl=u=>/^https?:\/\//i.test(String(u||""))?String(u):"#";
@@ -188,7 +199,7 @@ async function load(){
  const ls=ad.last_seen,fe=ad.farthest_ever;
  $("aLast").textContent=ls?acName(ls):"–";
  $("aLastS").textContent=ls?[when(ls.ts)].concat(acDetails(ls)).join(" · "):"waiting for the first aircraft";
- photo("aLast",ls);photo("aFar",fe);
+ photoFor("aLast",ls);photoFor("aFar",fe);
  if(fe){$("aFarK").textContent="Farthest flight detected";$("aFar").textContent=km(fe.km);
   $("aFarS").textContent=[acName(fe)].concat(acDetails(fe).slice(0,1),[when(fe.ts)]).join(" · ")}
  if(!ad.ok){$("aNow").textContent="–";$("aNowS").textContent="receiver offline";if(!fe){$("aFar").textContent="–";$("aFarS").textContent=""}}

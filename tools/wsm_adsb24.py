@@ -8,9 +8,11 @@ Run once a minute (deploy/wsm-adsb24.timer). Each run reads readsb's aircraft.js
   {"aircraft_24h": N, "window_h": hours covered (< 24 right after the first start), "updated": unix time,
    "last": the last aircraft heard, "farthest": the farthest aircraft ever heard with a position}
 "last" and "farthest" are dict(ts, flight, reg, type, hex, alt_m, speed_kmh[, km], photo); they stay after the aircraft
-is gone. "photo" is a thumbnail of that airframe from planespotters.net's public API, dict(src, link, by), or None: it is
-looked up only when "last" or "farthest" changes to an aircraft not asked about recently (cached in the state file), and
-the page shows it with the photographer's credit and a link to the photo, as planespotters.net asks.
+is gone. "photo" is a thumbnail of that airframe from planespotters.net's public API, dict(src, link, by), or None.
+planespotters.net only answers servers that send a descriptive User-Agent with a contact URL or e-mail, so the Pi looks
+photos up only with --contact (e.g. --contact https://example.org/contact); without it the landing page looks the photo up
+itself from the visitor's browser. Lookups happen only when "last" or "farthest" changes to an aircraft not asked about
+recently (cached in the state file); the page shows the photo with the photographer's credit and a link to it.
 The state file keeps only what the aircraft broadcast (and the distance in km); nothing about the station position.
 """
 import argparse
@@ -93,8 +95,8 @@ def update(state, aircraft_json, now=None, receiver=None):
     return len(seen), round(window, 1)
 
 
-def _fetch(url):
-    req = urllib.request.Request(url, headers={"User-Agent": "wsm-adsb24/1.0", "Accept": "application/json"})
+def _fetch(url, contact):
+    req = urllib.request.Request(url, headers={"User-Agent": f"WSM-adsb24/1.0 (+{contact})", "Accept": "application/json"})
     with urllib.request.urlopen(req, timeout=6) as r:
         return json.loads(r.read(200_000))
 
@@ -112,7 +114,7 @@ def photo_from(answer):
     return dict(src=src, link=link, by=by[:60] or None)
 
 
-def attach_photos(state, now=None, fetch=_fetch):
+def attach_photos(state, now, fetch):
     """add "photo" to state["last"] and state["farthest"], asking planespotters.net only on a cache miss"""
     now = float(now if now is not None else time.time())
     cache = state.setdefault("photos", {})
@@ -156,7 +158,8 @@ def main():
     ap.add_argument("--json-dir", default="/run/readsb")
     ap.add_argument("--state", default="~/wsm/data/adsb24_state.json")
     ap.add_argument("--out", default="/var/www/station/adsb24.json")
-    ap.add_argument("--no-photos", action="store_true", help="do not look up aircraft photos on planespotters.net")
+    ap.add_argument("--contact", help="URL or e-mail sent to planespotters.net to look aircraft photos up from the Pi "
+                                      "(without it the landing page looks them up from the visitor's browser)")
     a = ap.parse_args()
     state_path = os.path.expanduser(a.state)
     os.makedirs(os.path.dirname(state_path), exist_ok=True)
@@ -164,8 +167,8 @@ def main():
     now = time.time()
     n, window = update(state, _read(os.path.join(a.json_dir, "aircraft.json")), now,
                        _read(os.path.join(a.json_dir, "receiver.json")))
-    if not a.no_photos:
-        attach_photos(state, now)
+    if a.contact:
+        attach_photos(state, now, lambda url: _fetch(url, a.contact))
     _write(state_path, state, 0o600)
     _write(os.path.expanduser(a.out), dict(aircraft_24h=n, window_h=window, updated=int(now),
                                            last=state.get("last"), farthest=state.get("farthest")))

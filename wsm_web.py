@@ -925,9 +925,10 @@ PUBLIC_PATHS = {"/", "/index.html", "/api/status", "/api/summary", "/api/opening
 # Content-Security-Policy: scripts only from this server, plus the inline <script> blocks of the page being served, each
 # allowed by the SHA-256 of its text (no 'unsafe-inline' for scripts: an injected <script> or onclick= does not run).
 # Inline styles stay allowed (style="..." is used everywhere; CSS cannot run code).
-# Images: map tiles from OpenStreetMap and aircraft photo thumbnails from planespotters.net (landing page).
+# Images: map tiles from OpenStreetMap and aircraft photo thumbnails from planespotters.net (landing page); the landing
+# page also asks planespotters.net's photo API from the browser.
 CSP = ("default-src 'self'; script-src 'self'{scripts}; style-src 'self' 'unsafe-inline'; "
-       "img-src 'self' data: https://tile.openstreetmap.org https://t.plnspttrs.net; connect-src 'self'; object-src 'none'; base-uri 'none'; "
+       "img-src 'self' data: https://tile.openstreetmap.org https://t.plnspttrs.net; connect-src 'self' https://api.planespotters.net; object-src 'none'; base-uri 'none'; "
        "form-action 'self'; frame-ancestors 'none'")
 _HASHES = {}
 

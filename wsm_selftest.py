@@ -321,7 +321,8 @@ json.dump(dict(aircraft_24h=1, window_h=1, updated=int(time.time()), last=_st2["
           open(_cf, "w"))
 _r = _wl.adsb24(_cf)
 assert _r["last_seen"]["photo"]["src"].startswith("https://t.plnspttrs.net/") and _r["farthest_ever"]["photo"] is None
-assert "https://t.plnspttrs.net" in wsm_web.CSP and 'id="aLastImg"' in _sh and 'id="aFarCrA"' in _sh
+assert "https://t.plnspttrs.net" in wsm_web.CSP and "connect-src 'self' https://api.planespotters.net" in wsm_web.CSP
+assert 'id="aLastImg"' in _sh and 'id="aFarCrA"' in _sh and "api.planespotters.net/pub/photos/hex/" in _sh
 json.dump(dict(aircraft_24h=7, window_h=5.2, updated=int(time.time())), open(_cf, "w"))
 assert _wl.adsb24(_cf) == dict(aircraft_24h=7, window_h=5.2) and _wl.adsb24(os.path.join(tmp, "none.json")) == {}
 json.dump(dict(aircraft_24h=7, window_h=5.2, updated=int(time.time()) - 3600), open(_cf, "w")); assert _wl.adsb24(_cf) == {}
