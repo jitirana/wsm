@@ -81,10 +81,10 @@ footer{color:var(--mute);font-size:13px;padding:20px 0 34px;border-top:1px solid
  <div class="grid">
   <div class="card"><div class="k" id="aNowK">Aircraft in range now</div><div class="v" id="aNow">–</div><div class="s" id="aNowS">&nbsp;</div></div>
   <div class="card"><div class="k">Last aircraft seen</div><div class="v" id="aLast">–</div><div class="s" id="aLastS">&nbsp;</div>
-   <a class="ph hide" id="aLastPh" target="_blank" rel="noopener"><img id="aLastImg" alt="" loading="lazy" referrerpolicy="no-referrer"></a>
+   <a class="ph hide" id="aLastPh" target="_blank" rel="noopener"><img id="aLastImg" alt=""></a>
    <div class="cr hide" id="aLastCr"><a id="aLastCrA" target="_blank" rel="noopener"></a></div></div>
   <div class="card"><div class="k" id="aFarK">Farthest flight detected</div><div class="v" id="aFar">–</div><div class="s" id="aFarS">&nbsp;</div>
-   <a class="ph hide" id="aFarPh" target="_blank" rel="noopener"><img id="aFarImg" alt="" loading="lazy" referrerpolicy="no-referrer"></a>
+   <a class="ph hide" id="aFarPh" target="_blank" rel="noopener"><img id="aFarImg" alt=""></a>
    <div class="cr hide" id="aFarCr"><a id="aFarCrA" target="_blank" rel="noopener"></a></div></div>
  </div>
  <div class="btns"><a class="btn hide" id="adsbBtn" href="#">Open the live aircraft map</a></div>
@@ -116,12 +116,16 @@ const acDetails=r=>[r.alt_m!=null?r.alt_m.toLocaleString("en-US")+" m":null,r.sp
  r.type||null,r.flight&&r.reg?r.reg:null].filter(Boolean);
 // aircraft photo thumbnail from planespotters.net, with the photographer's credit and a link to the photo page
 function photo(id,r){
- const p=r&&r.photo,ok=p&&/^https:\/\/t\.plnspttrs\.net\//.test(p.src||"")&&/^https:\/\/www\.planespotters\.net\//.test(p.link||"");
+ const p=r&&r.photo,ok=p&&/^https:\/\/t\.plnspttrs\.net\//.test(p.src||"")&&/^https:\/\/www\.planespotters\.net\//.test(p.link||"")&&!badImg.has(p.src);
  $(id+"Ph").classList.toggle("hide",!ok);$(id+"Cr").classList.toggle("hide",!ok);
  if(!ok)return;
  if($(id+"Img").getAttribute("src")!==p.src){$(id+"Img").src=p.src;$(id+"Img").alt="Photo of "+acName(r)}
  $(id+"Ph").href=p.link;$(id+"CrA").href=p.link;
  $(id+"CrA").textContent="Photo © "+(p.by||"unknown")+" / planespotters.net"}
+// a thumbnail that does not load (removed photo, blocked request): hide the empty box and its credit
+const badImg=new Set();
+for(const id of ["aLast","aFar"])$(id+"Img").addEventListener("error",()=>{badImg.add($(id+"Img").getAttribute("src"));
+ $(id+"Ph").classList.add("hide");$(id+"Cr").classList.add("hide")});
 const safeUrl=u=>/^https?:\/\//i.test(String(u||""))?String(u):"#";
 let filled=false,offline=false;
 async function getJSON(u){const r=await fetch(u,{cache:"no-store"});if(!r.ok)throw new Error(r.status);return r.json()}
