@@ -7,7 +7,12 @@ Run once a minute (deploy/wsm-adsb24.timer). Each run reads readsb's aircraft.js
 (ICAO hex address) was last heard, forgets the ones older than 24 h, and writes
   {"aircraft_24h": N, "window_h": hours covered (< 24 right after the first start), "updated": unix time,
    "last": the last aircraft heard, "farthest": the farthest aircraft ever heard with a position}
-"last" and "farthest" are dict(ts, flight, reg, type, hex, alt_m, speed_kmh[, km]); they stay after the aircraft is gone.
+"last" and "farthest" are dict(ts, flight, reg, type, hex, alt_m, speed_kmh[, km], photo); they stay after the aircraft
+is gone. "photo" is a thumbnail of that airframe from planespotters.net's public API, dict(src, link, by), or None.
+planespotters.net only answers servers that send a descriptive User-Agent with a contact URL or e-mail, so the Pi looks
+photos up only with --contact (e.g. --contact https://example.org/contact); without it the landing page looks the photo up
+itself from the visitor's browser. Lookups happen only when "last" or "farthest" changes to an aircraft not asked about
+recently (cached in the state file); the page shows the photo with the photographer's credit and a link to it.
 The state file keeps only what the aircraft broadcast (and the distance in km); nothing about the station position.
 """
 import argparse
@@ -16,8 +21,15 @@ import math
 import os
 import tempfile
 import time
+import urllib.request
 
 DAY = 86400
+PHOTO_API = "https://api.planespotters.net/pub/photos/hex/{}"
+PHOTO_SRC = "https://t.plnspttrs.net/"                   # thumbnails (allowed in the page's Content-Security-Policy)
+PHOTO_LINK = "https://www.planespotters.net/"
+PHOTO_KEEP = 7 * DAY                                    # ask again after a week (a newer photo may exist)
+PHOTO_MISS = DAY                                        # no photo / no answer: ask again after a day
+PHOTO_CACHE = 300                                       # aircraft kept in the cache
 MAX_KM = 600            # beyond the radio horizon of an airliner seen from the ground: a bad position, not a record
 
 
@@ -83,6 +95,47 @@ def update(state, aircraft_json, now=None, receiver=None):
     return len(seen), round(window, 1)
 
 
+def _fetch(url, contact):
+    req = urllib.request.Request(url, headers={"User-Agent": f"WSM-adsb24/1.0 (+{contact})", "Accept": "application/json"})
+    with urllib.request.urlopen(req, timeout=6) as r:
+        return json.loads(r.read(200_000))
+
+
+def photo_from(answer):
+    """planespotters.net answer -> dict(src, link, by) or None (only https thumbnails and photo pages of planespotters)"""
+    try:
+        p = (answer or {}).get("photos")[0]
+        src = str((p.get("thumbnail_large") or p.get("thumbnail") or {}).get("src") or "")
+        link, by = str(p.get("link") or ""), str(p.get("photographer") or "").strip()
+    except (TypeError, IndexError, AttributeError):
+        return None
+    if not src.startswith(PHOTO_SRC) or not link.startswith(PHOTO_LINK) or len(src) > 300 or len(link) > 300:
+        return None
+    return dict(src=src, link=link, by=by[:60] or None)
+
+
+def attach_photos(state, now, fetch):
+    """add "photo" to state["last"] and state["farthest"], asking planespotters.net only on a cache miss"""
+    now = float(now if now is not None else time.time())
+    cache = state.setdefault("photos", {})
+    for key in ("last", "farthest"):
+        rec = state.get(key)
+        h = (rec or {}).get("hex")
+        if not h:
+            continue
+        c = cache.get(h)
+        if c is None or now - float(c.get("t", 0)) > (PHOTO_KEEP if c.get("p") else PHOTO_MISS):
+            try:
+                p = photo_from(fetch(PHOTO_API.format(h)))
+            except Exception:                    # no internet, timeout, bad answer: the cards work without a photo
+                p = (c or {}).get("p")
+            cache[h] = c = dict(t=now, p=p)
+        rec["photo"] = c.get("p")
+    if len(cache) > PHOTO_CACHE:                # forget the oldest lookups
+        for h in sorted(cache, key=lambda k: cache[k].get("t", 0))[:len(cache) - PHOTO_CACHE]:
+            del cache[h]
+
+
 def _read(path):
     try:
         with open(path) as f:
@@ -105,6 +158,8 @@ def main():
     ap.add_argument("--json-dir", default="/run/readsb")
     ap.add_argument("--state", default="~/wsm/data/adsb24_state.json")
     ap.add_argument("--out", default="/var/www/station/adsb24.json")
+    ap.add_argument("--contact", help="URL or e-mail sent to planespotters.net to look aircraft photos up from the Pi "
+                                      "(without it the landing page looks them up from the visitor's browser)")
     a = ap.parse_args()
     state_path = os.path.expanduser(a.state)
     os.makedirs(os.path.dirname(state_path), exist_ok=True)
@@ -112,6 +167,8 @@ def main():
     now = time.time()
     n, window = update(state, _read(os.path.join(a.json_dir, "aircraft.json")), now,
                        _read(os.path.join(a.json_dir, "receiver.json")))
+    if a.contact:
+        attach_photos(state, now, lambda url: _fetch(url, a.contact))
     _write(state_path, state, 0o600)
     _write(os.path.expanduser(a.out), dict(aircraft_24h=n, window_h=window, updated=int(now),
                                            last=state.get("last"), farthest=state.get("farthest")))

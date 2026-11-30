@@ -74,6 +74,13 @@ def _aircraft(d):
         out[k] = str(d[k])[:12] if isinstance(d.get(k), str) and d[k] else None
     for k in ("alt_m", "speed_kmh", "km"):
         out[k] = d[k] if isinstance(d.get(k), (int, float)) and not isinstance(d.get(k), bool) else None
+    p = d.get("photo")
+    if isinstance(p, dict) and str(p.get("src", "")).startswith("https://t.plnspttrs.net/") \
+            and str(p.get("link", "")).startswith("https://www.planespotters.net/"):
+        out["photo"] = dict(src=str(p["src"])[:300], link=str(p["link"])[:300],
+                            by=str(p["by"])[:60] if isinstance(p.get("by"), str) and p["by"] else None)
+    else:
+        out["photo"] = None
     return out
 
 

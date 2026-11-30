@@ -45,6 +45,9 @@ footer{color:var(--mute);font-size:13px;padding:20px 0 34px;border-top:1px solid
 .hide{display:none}
 .notice{background:var(--card);border:1px solid var(--warn);border-left:5px solid var(--warn);border-radius:10px;padding:10px 14px;margin:0 0 14px;max-width:760px}
 .notice b{color:var(--warn)}
+.ph{display:block;margin-top:10px;border-radius:10px;overflow:hidden;background:var(--chip);aspect-ratio:3/2;max-width:100%}
+.ph img{display:block;width:100%;height:100%;object-fit:cover}
+.cr{font-size:12px;margin-top:4px;color:var(--mute)}.cr a{color:var(--mute)}
 </style>
 </head><body>
 <div class="hero"><div class="wrap">
@@ -77,8 +80,12 @@ footer{color:var(--mute);font-size:13px;padding:20px 0 34px;border-top:1px solid
  messages and shares them with flight-tracking networks, helping them cover the region.</p>
  <div class="grid">
   <div class="card"><div class="k" id="aNowK">Aircraft in range now</div><div class="v" id="aNow">–</div><div class="s" id="aNowS">&nbsp;</div></div>
-  <div class="card"><div class="k">Last aircraft seen</div><div class="v" id="aLast">–</div><div class="s" id="aLastS">&nbsp;</div></div>
-  <div class="card"><div class="k" id="aFarK">Farthest flight detected</div><div class="v" id="aFar">–</div><div class="s" id="aFarS">&nbsp;</div></div>
+  <div class="card"><div class="k">Last aircraft seen</div><div class="v" id="aLast">–</div><div class="s" id="aLastS">&nbsp;</div>
+   <a class="ph hide" id="aLastPh" target="_blank" rel="noopener"><img id="aLastImg" alt="" referrerpolicy="origin"></a>
+   <div class="cr hide" id="aLastCr"><a id="aLastCrA" target="_blank" rel="noopener"></a></div></div>
+  <div class="card"><div class="k" id="aFarK">Farthest flight detected</div><div class="v" id="aFar">–</div><div class="s" id="aFarS">&nbsp;</div>
+   <a class="ph hide" id="aFarPh" target="_blank" rel="noopener"><img id="aFarImg" alt="" referrerpolicy="origin"></a>
+   <div class="cr hide" id="aFarCr"><a id="aFarCrA" target="_blank" rel="noopener"></a></div></div>
  </div>
  <div class="btns"><a class="btn hide" id="adsbBtn" href="#">Open the live aircraft map</a></div>
 </section>
@@ -107,6 +114,29 @@ const when=ts=>new Date(ts*1000).toLocaleString("en-GB",{day:"numeric",month:"sh
 const acName=r=>r.flight||r.reg||(r.hex?r.hex.toUpperCase():"–");
 const acDetails=r=>[r.alt_m!=null?r.alt_m.toLocaleString("en-US")+" m":null,r.speed_kmh!=null?r.speed_kmh.toLocaleString("en-US")+" km/h":null,
  r.type||null,r.flight&&r.reg?r.reg:null].filter(Boolean);
+// aircraft photo thumbnail from planespotters.net, with the photographer's credit and a link to the photo page
+function photo(id,r){
+ const p=r&&r.photo,ok=p&&/^https:\/\/t\.plnspttrs\.net\//.test(p.src||"")&&/^https:\/\/www\.planespotters\.net\//.test(p.link||"")&&!badImg.has(p.src);
+ $(id+"Ph").classList.toggle("hide",!ok);$(id+"Cr").classList.toggle("hide",!ok);
+ if(!ok)return;
+ if($(id+"Img").getAttribute("src")!==p.src){$(id+"Img").src=p.src;$(id+"Img").alt="Photo of "+acName(r)}
+ $(id+"Ph").href=p.link;$(id+"CrA").href=p.link;
+ $(id+"CrA").textContent="Photo © "+(p.by||"unknown")+" / planespotters.net"}
+// a thumbnail that does not load (removed photo, blocked request): hide the empty box and its credit
+const badImg=new Set();
+// no photo from the Pi: ask planespotters.net from this browser (it answers web pages; once per aircraft per visit)
+const photoCache=new Map();
+function photoFor(id,r){
+ if(!r||r.photo||!/^[0-9a-f]{6}$/.test(r.hex||""))return photo(id,r);
+ const c=photoCache.get(r.hex);
+ if(c!==undefined)return photo(id,Object.assign({},r,{photo:c}));
+ photo(id,null);photoCache.set(r.hex,null);
+ fetch("https://api.planespotters.net/pub/photos/hex/"+r.hex,{mode:"cors",credentials:"omit"}).then(x=>x.ok?x.json():null).then(j=>{
+  const p=j&&(j.photos||[])[0],t=p&&(p.thumbnail_large||p.thumbnail||{});
+  const v=p?{src:String(t.src||""),link:String(p.link||""),by:String(p.photographer||"").slice(0,60)}:null;
+  photoCache.set(r.hex,v);photo(id,Object.assign({},r,{photo:v}))}).catch(()=>{})}
+for(const id of ["aLast","aFar"])$(id+"Img").addEventListener("error",()=>{badImg.add($(id+"Img").getAttribute("src"));
+ $(id+"Ph").classList.add("hide");$(id+"Cr").classList.add("hide")});
 const safeUrl=u=>/^https?:\/\//i.test(String(u||""))?String(u):"#";
 let filled=false,offline=false;
 async function getJSON(u){const r=await fetch(u,{cache:"no-store"});if(!r.ok)throw new Error(r.status);return r.json()}
@@ -169,6 +199,7 @@ async function load(){
  const ls=ad.last_seen,fe=ad.farthest_ever;
  $("aLast").textContent=ls?acName(ls):"–";
  $("aLastS").textContent=ls?[when(ls.ts)].concat(acDetails(ls)).join(" · "):"waiting for the first aircraft";
+ photoFor("aLast",ls);photoFor("aFar",fe);
  if(fe){$("aFarK").textContent="Farthest flight detected";$("aFar").textContent=km(fe.km);
   $("aFarS").textContent=[acName(fe)].concat(acDetails(fe).slice(0,1),[when(fe.ts)]).join(" · ")}
  if(!ad.ok){$("aNow").textContent="–";$("aNowS").textContent="receiver offline";if(!fe){$("aFar").textContent="–";$("aFarS").textContent=""}}
