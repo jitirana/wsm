@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- Landing page: the first ADS-B card also shows the farthest flight of the last 24 h, the airlines seen most and a small
+  chart of aircraft per hour (`day` in `adsb24.json`, kept by `tools/wsm_adsb24.py`). Fixed: an aircraft photo that does
+  not load no longer leaves an empty box (the `.hide` rule lost to `.ph`).
 - Landing page: "Last aircraft seen" and "Farthest flight detected" show a photo of the airframe from planespotters.net,
   with the photographer's credit and a link to the photo. The page asks planespotters.net from the visitor's browser
   (the API refuses servers without a contact); `tools/wsm_adsb24.py --contact <URL or e-mail>` makes the Pi look the

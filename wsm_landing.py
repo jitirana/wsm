@@ -94,7 +94,29 @@ def adsb24(path):
         r = _aircraft(d.get(src))
         if r:
             out[dst] = r
+    day = _day(d.get("day"))
+    if day:
+        out["day"] = day
     return out
+
+
+def _num(v):
+    return v if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+
+
+def _day(d):
+    """the "day" summary of adsb24.json, reduced to the expected fields and types (None when not usable)"""
+    if not isinstance(d, dict):
+        return None
+    f = d.get("farthest")
+    far = None
+    if isinstance(f, dict) and _num(f.get("km")) is not None:
+        far = dict(km=f["km"], flight=str(f["flight"])[:12] if isinstance(f.get("flight"), str) and f["flight"] else None,
+                   ts=int(f["ts"]) if _num(f.get("ts")) is not None else None)
+    airlines = [[str(a[0])[:3], int(a[1])] for a in (d.get("airlines") or [])[:4]
+                if isinstance(a, list) and len(a) == 2 and isinstance(a[0], str) and _num(a[1]) is not None]
+    hourly = [int(v) if _num(v) is not None else 0 for v in (d.get("hourly") or [])[:24]]
+    return dict(farthest=far, airlines=airlines, hourly=hourly, flights=_num(d.get("flights")))
 
 
 def _spot(s):
