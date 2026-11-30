@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- Landing page: the last aircraft and the farthest one show where they were when heard ("Over Fortaleza, Ceará",
+  "Over the Atlantic Ocean"), from OpenStreetMap's Nominatim, looked up by `tools/wsm_adsb24.py --contact` only when the
+  position changes and cached. Credit: © OpenStreetMap contributors.
 - Landing page: "Aircraft per hour" is text now (this hour, the busiest and quietest hours, since when it counts) instead
   of a bar chart; route city names keep connectors in lower case ("Rio de Janeiro").
 - Landing page: the last aircraft and the farthest one show the scheduled route of their flight number (origin and

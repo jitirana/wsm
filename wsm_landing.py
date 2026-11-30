@@ -82,6 +82,13 @@ def _aircraft(d):
     else:
         out["photo"] = None
     out["route"] = _route(d.get("route"))
+    pl = d.get("place")
+    if isinstance(pl, dict):
+        pl = {k: str(pl[k])[:60] if isinstance(pl.get(k), str) and pl[k] else None
+              for k in ("city", "state", "country", "cc", "water")}
+        out["place"] = pl if any(pl.values()) else None
+    else:
+        out["place"] = None
     return out
 
 

@@ -15,6 +15,9 @@ itself from the visitor's browser. Lookups happen only when "last" or "farthest"
 recently (cached in the state file); the page shows the photo with the photographer's credit and a link to it.
 "route" is the scheduled route of the flight number from adsbdb.com (ADS-B itself carries no origin or destination):
 dict(origin, destination) of dict(iata, icao, city, name), or None; cached a day per flight number (--no-routes: off).
+"place" is where the aircraft was when heard, from OpenStreetMap's Nominatim (only with --contact; --no-places: off):
+dict(city, state, country, cc) or dict(water). The aircraft position itself stays in the state file ("_" keys), out of
+adsb24.json.
 The state file keeps only what the aircraft broadcast (and the distance in km); nothing about the station position.
 """
 import argparse
@@ -35,6 +38,8 @@ PHOTO_MISS = DAY                                        # no photo / no answer: 
 PHOTO_CACHE = 300                                       # aircraft kept in the cache
 ROUTE_API = "https://api.adsbdb.com/v0/callsign/{}"     # scheduled route of a flight number (adsbdb.com, no key)
 ROUTE_KEEP = DAY                                        # routes change with the schedule: ask again after a day
+PLACE_API = ("https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&addressdetails=1&accept-language=en"
+             "&lat={:.2f}&lon={:.2f}")                 # OpenStreetMap's reverse geocoder (needs a contact; 1 request/s max)
 MAX_KM = 600            # beyond the radio horizon of an airliner seen from the ground: a bad position, not a record
 
 
@@ -86,6 +91,9 @@ def update(state, aircraft_json, now=None, receiver=None):
             a = min(live, key=lambda a: (not (a.get("flight") or "").strip(), float(a.get("seen", 999))))
             state["last"] = dict(ts=int(now - float(a.get("seen", 0))), **_ident(a), alt_m=_alt_m(a),
                                  speed_kmh=_speed_kmh(a))
+            if a.get("lat") is not None and a.get("lon") is not None and float(a.get("seen_pos", 999)) < 60:
+                # where it was, for the place name; "_" keys stay in the state file (see public())
+                state["last"].update(_lat=float(a["lat"]), _lon=float(a["lon"]), _km=_dist_km(a, receiver))
         info, hours = state.setdefault("info", {}), state.setdefault("hours", {})
         hour = hours.setdefault(str(int(now // 3600 * 3600)), [])
         for a in live:                                                    # per aircraft of the last 24 h, for "day"
@@ -108,7 +116,7 @@ def update(state, aircraft_json, now=None, receiver=None):
                 i["km"], i["kt"] = round(km, 1), int(now - float(a.get("seen_pos", 0)))
             if km > float(best.get("km", -1)):
                 best = dict(ts=int(now - float(a.get("seen_pos", 0))), km=round(km, 1), **_ident(a), alt_m=_alt_m(a),
-                            speed_kmh=_speed_kmh(a))
+                            speed_kmh=_speed_kmh(a), _lat=float(a["lat"]), _lon=float(a["lon"]), _km=km)
         if best:
             state["farthest"] = best
     for h in [h for h, t in seen.items() if now - t > DAY]:
@@ -244,6 +252,55 @@ def attach_routes(state, now, fetch):
         del cache[cs]
 
 
+def place_from(answer, lat, lon):
+    """Nominatim answer -> dict(city, state, country, cc) or dict(water) (nothing on land there: the sea), or None"""
+    if not isinstance(answer, dict):
+        return None
+    if answer.get("error"):                                    # "Unable to geocode": open water
+        return dict(water="Atlantic Ocean" if -60 < lon < -10 and -40 < lat < 15 else "open water")
+    ad = answer.get("address")
+    if not isinstance(ad, dict):
+        return None
+    def txt(*keys):
+        for k in keys:
+            if isinstance(ad.get(k), str) and ad[k].strip():
+                return ad[k].strip()[:60]
+        return None
+    p = dict(city=txt("city", "town", "village", "municipality", "county"), state=txt("state", "region"),
+             country=txt("country"), cc=(txt("country_code") or "").lower()[:2] or None)
+    return p if p["city"] or p["state"] or p["country"] else None
+
+
+def attach_places(state, now, fetch):
+    """add "place" (where the aircraft was) to state["last"] and state["farthest"], asking only on a cache miss"""
+    cache = state.setdefault("places", {})
+    for key in ("last", "farthest"):
+        rec = state.get(key)
+        if rec is None:
+            continue
+        lat, lon = rec.get("_lat"), rec.get("_lon")
+        if lat is None or lon is None:
+            rec["place"] = None
+            continue
+        k = f"{lat:.2f},{lon:.2f}"
+        c = cache.get(k)
+        if c is None or now - float(c.get("t", 0)) > (30 * DAY if c.get("p") else DAY):
+            try:
+                p = place_from(fetch(PLACE_API.format(lat, lon)), lat, lon)
+            except Exception:                    # no internet, timeout: no place line
+                p = (c or {}).get("p")
+            cache[k] = c = dict(t=now, p=p)
+        rec["place"] = dict(c["p"]) if c.get("p") else None
+    if len(cache) > 500:
+        for k in sorted(cache, key=lambda k: cache[k].get("t", 0))[:len(cache) - 500]:
+            del cache[k]
+
+
+def public(rec):
+    """a record without its "_" keys (position of the aircraft, distance): what adsb24.json shows"""
+    return None if rec is None else {k: v for k, v in rec.items() if not k.startswith("_")}
+
+
 def _read(path):
     try:
         with open(path) as f:
@@ -269,6 +326,7 @@ def main():
     ap.add_argument("--contact", help="URL or e-mail sent to planespotters.net to look aircraft photos up from the Pi "
                                       "(without it the landing page looks them up from the visitor's browser)")
     ap.add_argument("--no-routes", action="store_true", help="do not look flight routes up on adsbdb.com")
+    ap.add_argument("--no-places", action="store_true", help="do not look place names up on OpenStreetMap (Nominatim)")
     a = ap.parse_args()
     state_path = os.path.expanduser(a.state)
     os.makedirs(os.path.dirname(state_path), exist_ok=True)
@@ -280,9 +338,11 @@ def main():
         attach_photos(state, now, lambda url: _fetch(url, a.contact))
     if not a.no_routes:
         attach_routes(state, now, lambda url: _fetch(url, a.contact))
+    if a.contact and not a.no_places:                  # OpenStreetMap's geocoder asks for a contact in the User-Agent
+        attach_places(state, now, lambda url: _fetch(url, a.contact))
     _write(state_path, state, 0o600)
     _write(os.path.expanduser(a.out), dict(aircraft_24h=n, window_h=window, updated=int(now),
-                                           last=state.get("last"), farthest=state.get("farthest"),
+                                           last=public(state.get("last")), farthest=public(state.get("farthest")),
                                            day=day_summary(state, now)))
 
 

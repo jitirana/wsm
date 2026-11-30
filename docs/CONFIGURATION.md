@@ -115,6 +115,14 @@ The cards show "Route: Salvador (SSA) → São Paulo (GRU)"; it is the route on 
 usually but not always the one flown that day. Aircraft without an airline flight number get no route line.
 `--no-routes` turns the lookups off.
 
+**Where the aircraft was.** For the last aircraft and the farthest one, the same tool turns the aircraft's position at
+that moment into a place name with OpenStreetMap's Nominatim (`nominatim.openstreetmap.org/reverse`): city, state and
+country, or "Atlantic Ocean" when there is no land there. Nominatim asks for a contact, so this needs `--contact`; it
+asks only when the position moves to a new spot (about 1 km), caches the answers (30 days, a day when there was none)
+and stays far below its limit of one request a second. The page shows "Over Fortaleza, Ceará" and the credit
+"© OpenStreetMap contributors". The aircraft position itself stays in the state file, out of `adsb24.json`. Note: an
+aircraft right over the station names the station's town. `--no-places` turns it off.
+
 **Aircraft photos.** The last aircraft and the farthest one show a photo of the airframe from planespotters.net's
 public API (`api.planespotters.net/pub/photos/hex/<ICAO address>`), with "Photo © photographer / planespotters.net" and a
 link to the photo, as planespotters.net asks; nothing is copied to the Pi. planespotters.net answers web pages (the browser

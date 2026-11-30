@@ -372,7 +372,23 @@ json.dump(dict(aircraft_24h=1, window_h=1, updated=int(time.time()), last=dict(_
 _r = _wl.adsb24(_cf)
 assert _r["last_seen"]["route"]["origin"]["city"] == "São Paulo" and _r["farthest_ever"]["route"] is None
 assert 'id="aLastR"' in _sh and 'id="aFarR"' in _sh
-for _fn in ("function route(", "function photoFor(", "function photo(", "function fillDay("):    # every function the page calls
+_pa1 = dict(address=dict(city="Fortaleza", state="Ceará", country="Brazil", country_code="br"))
+assert _a24.place_from(_pa1, -3.7, -38.5) == dict(city="Fortaleza", state="Ceará", country="Brazil", cc="br")
+assert _a24.place_from(dict(error="Unable to geocode"), -4.0, -36.0) == dict(water="Atlantic Ocean")
+_pc = []
+def _pfake(url):
+    _pc.append(url)
+    return _pa1
+_st8 = dict(last=dict(flight="X", _lat=-3.71, _lon=-38.54, _km=12.0), farthest=dict(flight="Y", km=250.0, _lat=-3.712, _lon=-38.541, _km=250.0))
+_a24.attach_places(_st8, _t0, _pfake)
+assert _st8["last"]["place"]["city"] == "Fortaleza" and _st8["last"]["place"]["state"] == "Ceará"
+assert _st8["farthest"]["place"]["city"] == "Fortaleza" and len(_pc) == 1                         # same spot: cached
+assert "_lat" not in _a24.public(_st8["last"]) and "place" in _a24.public(_st8["last"])
+json.dump(dict(aircraft_24h=1, window_h=1, updated=int(time.time()), last=dict(ts=_t0, place=dict(city="<b>" * 30, state=5))),
+          open(_cf, "w"))
+assert _wl.adsb24(_cf)["last_seen"]["place"] == dict(city=("<b>" * 30)[:60], state=None, country=None, cc=None, water=None)
+assert 'id="aLastO"' in _sh and 'id="osmCr"' in _sh
+for _fn in ("function place(", "function route(", "function photoFor(", "function photo(", "function fillDay("):    # every function the page calls
     assert _fn in _sh, _fn
 json.dump(dict(aircraft_24h=7, window_h=5.2, updated=int(time.time())), open(_cf, "w"))
 assert _wl.adsb24(_cf) == dict(aircraft_24h=7, window_h=5.2) and _wl.adsb24(os.path.join(tmp, "none.json")) == {}

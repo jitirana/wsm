@@ -90,13 +90,14 @@ footer{color:var(--mute);font-size:13px;padding:20px 0 34px;border-top:1px solid
     <div><div class="lbl">Most seen airlines</div><div id="aDayAir">–</div></div>
     <div><div class="lbl">Aircraft per hour</div><div id="aDayHours">–</div></div>
    </div></div>
-  <div class="card"><div class="k">Last aircraft seen</div><div class="v" id="aLast">–</div><div class="s" id="aLastS">&nbsp;</div><div class="s rt hide" id="aLastR"></div>
+  <div class="card"><div class="k">Last aircraft seen</div><div class="v" id="aLast">–</div><div class="s" id="aLastS">&nbsp;</div><div class="s rt hide" id="aLastO"></div><div class="s rt hide" id="aLastR"></div>
    <a class="ph hide" id="aLastPh" target="_blank" rel="noopener"><img id="aLastImg" alt="" referrerpolicy="origin"></a>
    <div class="cr hide" id="aLastCr"><a id="aLastCrA" target="_blank" rel="noopener"></a></div></div>
-  <div class="card"><div class="k" id="aFarK">Farthest flight detected</div><div class="v" id="aFar">–</div><div class="s" id="aFarS">&nbsp;</div><div class="s rt hide" id="aFarR"></div>
+  <div class="card"><div class="k" id="aFarK">Farthest flight detected</div><div class="v" id="aFar">–</div><div class="s" id="aFarS">&nbsp;</div><div class="s rt hide" id="aFarO"></div><div class="s rt hide" id="aFarR"></div>
    <a class="ph hide" id="aFarPh" target="_blank" rel="noopener"><img id="aFarImg" alt="" referrerpolicy="origin"></a>
    <div class="cr hide" id="aFarCr"><a id="aFarCrA" target="_blank" rel="noopener"></a></div></div>
  </div>
+ <div class="cr hide" id="osmCr">Places: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></div>
  <div class="btns"><a class="btn hide" id="adsbBtn" href="#">Open the live aircraft map</a></div>
 </section>
 
@@ -155,6 +156,13 @@ function fillDay(day){
  if(done.length>=6){const q=done.reduce((a,x)=>x.n<a.n?x:a);lines.push(`Quietest: ${span(q)} · ${ac(q.n)}`)}
  if(hrs.length&&hrs.length<24)lines.push(`Counting since ${hhmm(hrs[0].t)}`);
  $("aDayHours").replaceChildren(...(lines.length?lines:["–"]).map(t=>{const e=document.createElement("div");e.textContent=t;return e}))}
+// where the aircraft was when heard (OpenStreetMap via the Pi): "Over Fortaleza, Ceará" / "Over the Atlantic Ocean"
+function place(id,r){
+ const p=r&&r.place;let t="";
+ if(p&&p.water)t="Over the "+p.water;
+ else if(p)t="Over "+[p.city,p.state,p.cc&&p.cc!=="br"?p.country:null].filter(Boolean).join(", ");
+ if(t==="Over ")t="";
+ $(id+"O").textContent=t;$(id+"O").classList.toggle("hide",!t);return !!t}
 // scheduled route of the flight number (adsbdb.com via the Pi): "São Paulo (GRU) → Fortaleza (FOR)"
 function route(id,r){
  const rt=r&&r.route,end=e=>e?`${e.city||e.name||""}${e.iata||e.icao?` (${e.iata||e.icao})`:""}`.trim():"";
@@ -236,7 +244,8 @@ async function load(){
  const ls=ad.last_seen,fe=ad.farthest_ever;
  $("aLast").textContent=ls?acName(ls):"–";
  $("aLastS").textContent=ls?[when(ls.ts)].concat(acDetails(ls)).join(" · "):"waiting for the first aircraft";
- photoFor("aLast",ls);photoFor("aFar",fe);route("aLast",ls);route("aFar",fe);fillDay(ad.day||null);
+ photoFor("aLast",ls);photoFor("aFar",fe);route("aLast",ls);route("aFar",fe);
+ const pl1=place("aLast",ls),pl2=place("aFar",fe);$("osmCr").classList.toggle("hide",!(pl1||pl2));fillDay(ad.day||null);
  if(fe){$("aFarK").textContent="Farthest flight detected";$("aFar").textContent=km(fe.km);
   $("aFarS").textContent=[acName(fe)].concat(acDetails(fe).slice(0,1),[when(fe.ts)]).join(" · ")}
  if(!ad.ok){$("aNow").textContent="–";$("aNowS").textContent="receiver offline";if(!fe){$("aFar").textContent="–";$("aFarS").textContent=""}}
