@@ -214,10 +214,17 @@ def attach_routes(state, now, fetch):
             continue
         c = cache.get(cs)
         if c is None or now - float(c.get("t", 0)) > ROUTE_KEEP:
-            try:
-                r = route_from(fetch(ROUTE_API.format(cs)))
-            except Exception:                    # 404 (unknown flight), no internet, timeout: no route line
-                r = (c or {}).get("r")
+            r = None
+            # aircraft often send "IBE0268" while route databases know "IBE268": try without the leading zeros too
+            for q in dict.fromkeys((cs, cs[:3] + (cs[3:].lstrip("0") or "0"))):
+                try:
+                    r = route_from(fetch(ROUTE_API.format(q)))
+                except Exception:                # 404 (unknown flight), no internet, timeout: no route line
+                    r = None
+                if r:
+                    break
+            if r is None and c is not None:
+                r = c.get("r")
             cache[cs] = c = dict(t=now, r=r)
         rec["route"] = c.get("r")
     for cs in [cs for cs, c in cache.items() if now - float(c.get("t", 0)) > 2 * DAY]:

@@ -359,6 +359,9 @@ _st5 = dict(last=dict(flight="TAM3486", hex="e40001"), farthest=dict(flight="346
 _a24.attach_routes(_st5, _t0, _rfake)
 assert _st5["last"]["route"]["destination"]["iata"] == "FOR" and _st5["farthest"]["route"] is None and len(_rc) == 1
 _a24.attach_routes(_st5, _t0 + 600, _rfake); assert len(_rc) == 1                       # cached for a day
+_rc.clear(); _st6 = dict(last=dict(flight="TAM03486", hex="e40002"))                    # "TAM03486" -> also "TAM3486"
+_a24.attach_routes(_st6, _t0, _rfake)
+assert _st6["last"]["route"]["origin"]["iata"] == "GRU" and [u.rsplit("/", 1)[1] for u in _rc] == ["TAM03486", "TAM3486"]
 json.dump(dict(aircraft_24h=1, window_h=1, updated=int(time.time()), last=dict(_st5["last"], ts=_t0),
                farthest=dict(ts=_t0, km=1.0, route=dict(origin=dict(iata="<b>" * 30), destination="x"))), open(_cf, "w"))
 _r = _wl.adsb24(_cf)
