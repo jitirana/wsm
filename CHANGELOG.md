@@ -1,6 +1,14 @@
 # Changelog
 
 ## Unreleased
+- Landing page: the last aircraft and the farthest one show where they were when heard ("Over Fortaleza, Ceará",
+  "Over the Atlantic Ocean"), from OpenStreetMap's Nominatim, looked up by `tools/wsm_adsb24.py --contact` only when the
+  position changes and cached. Credit: © OpenStreetMap contributors.
+- Landing page: "Aircraft per hour" is text now (this hour, the busiest and quietest hours, since when it counts) instead
+  of a bar chart; route city names keep connectors in lower case ("Rio de Janeiro").
+- Landing page: the last aircraft and the farthest one show the scheduled route of their flight number (origin and
+  destination from adsbdb.com, looked up by `tools/wsm_adsb24.py` and cached a day; `--no-routes` turns it off).
+- Landing page: "Farthest in 24 h" shows the ICAO address when that aircraft sent no flight number.
 - Landing page: the first ADS-B card also shows the farthest flight of the last 24 h, the airlines seen most and a small
   chart of aircraft per hour (`day` in `adsb24.json`, kept by `tools/wsm_adsb24.py`). Fixed: an aircraft photo that does
   not load no longer leaves an empty box (the `.hide` rule lost to `.ph`).

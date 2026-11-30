@@ -12,9 +12,10 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-app
 a{color:var(--acc)}
 .hero{background:var(--hero);color:var(--heroInk);padding:18px 0 16px}
 .wrap{max-width:1040px;margin:0 auto;padding:0 16px}
-.call{font-size:clamp(26px,5vw,34px);font-weight:800;letter-spacing:.02em;line-height:1.1;margin:0}
-.sub{opacity:.85;font-size:15px;margin-top:2px}
-.live{display:inline-flex;align-items:center;gap:8px;margin-top:10px;padding:3px 11px;border-radius:999px;background:rgba(255,255,255,.1);font-size:14px}
+.hrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px}
+.call{font-size:clamp(20px,3.6vw,24px);font-weight:800;letter-spacing:.02em;line-height:1.1;margin:0}
+.sub{opacity:.85;font-size:15px}
+.live{display:inline-flex;align-items:center;gap:8px;padding:3px 11px;border-radius:999px;background:rgba(255,255,255,.1);font-size:14px}
 .dot{width:9px;height:9px;border-radius:50%;background:#53c27a;box-shadow:0 0 0 0 rgba(83,194,122,.7);animation:pulse 2s infinite}
 .dot.off{background:#9aa6b6;animation:none}
 @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(83,194,122,.6)}70%{box-shadow:0 0 0 9px rgba(83,194,122,0)}100%{box-shadow:0 0 0 0 rgba(83,194,122,0)}}
@@ -48,15 +49,13 @@ footer{color:var(--mute);font-size:13px;padding:20px 0 34px;border-top:1px solid
 .ph{display:block;margin-top:10px;border-radius:10px;overflow:hidden;background:var(--chip);aspect-ratio:3/2;max-width:100%}
 .ph img{display:block;width:100%;height:100%;object-fit:cover}
 .day{margin-top:12px;display:grid;gap:6px;font-size:14px}
+#aDayHours div{line-height:1.5}
 .day .lbl{color:var(--mute);font-size:12px;text-transform:uppercase;letter-spacing:.05em}
-.bars{display:flex;align-items:flex-end;gap:2px;height:56px;margin-top:4px}
-.bars i{flex:1;background:var(--acc);border-radius:2px 2px 0 0;min-height:2px;opacity:.85}
-.bars i.z{background:var(--line);opacity:1}
-.axis{display:flex;justify-content:space-between;color:var(--mute);font-size:12px}
+.rt{color:var(--ink);margin-top:2px}
 .cr{font-size:12px;margin-top:4px;color:var(--mute)}.cr a{color:var(--mute)}
 </style>
 </head><body>
-<div class="hero"><div class="wrap">
+<div class="hero"><div class="wrap hrow">
  <h1 class="call" id="call">&nbsp;</h1>
  <div class="sub" id="sub">&nbsp;</div>
  <div class="live"><span class="dot off" id="dot"></span><span id="liveTxt">loading…</span></div>
@@ -89,16 +88,16 @@ footer{color:var(--mute);font-size:13px;padding:20px 0 34px;border-top:1px solid
    <div class="day hide" id="aDay">
     <div><div class="lbl">Farthest in 24 h</div><div id="aDayFar">–</div></div>
     <div><div class="lbl">Most seen airlines</div><div id="aDayAir">–</div></div>
-    <div><div class="lbl">Aircraft per hour</div><div class="bars" id="aDayBars"></div>
-     <div class="axis"><span>24 h ago</span><span id="aDayMax"></span><span>now</span></div></div>
+    <div><div class="lbl">Aircraft per hour</div><div id="aDayHours">–</div></div>
    </div></div>
-  <div class="card"><div class="k">Last aircraft seen</div><div class="v" id="aLast">–</div><div class="s" id="aLastS">&nbsp;</div>
+  <div class="card"><div class="k">Last aircraft seen</div><div class="v" id="aLast">–</div><div class="s" id="aLastS">&nbsp;</div><div class="s rt hide" id="aLastO"></div><div class="s rt hide" id="aLastR"></div>
    <a class="ph hide" id="aLastPh" target="_blank" rel="noopener"><img id="aLastImg" alt="" referrerpolicy="origin"></a>
    <div class="cr hide" id="aLastCr"><a id="aLastCrA" target="_blank" rel="noopener"></a></div></div>
-  <div class="card"><div class="k" id="aFarK">Farthest flight detected</div><div class="v" id="aFar">–</div><div class="s" id="aFarS">&nbsp;</div>
+  <div class="card"><div class="k" id="aFarK">Farthest flight detected</div><div class="v" id="aFar">–</div><div class="s" id="aFarS">&nbsp;</div><div class="s rt hide" id="aFarO"></div><div class="s rt hide" id="aFarR"></div>
    <a class="ph hide" id="aFarPh" target="_blank" rel="noopener"><img id="aFarImg" alt="" referrerpolicy="origin"></a>
    <div class="cr hide" id="aFarCr"><a id="aFarCrA" target="_blank" rel="noopener"></a></div></div>
  </div>
+ <div class="cr hide" id="osmCr">Places: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></div>
  <div class="btns"><a class="btn hide" id="adsbBtn" href="#">Open the live aircraft map</a></div>
 </section>
 
@@ -143,12 +142,32 @@ const AIRLINES={AZU:"Azul",TAM:"LATAM",LAN:"LATAM",LPE:"LATAM",GLO:"Gol",PTB:"Vo
 // the last 24 h under the first card: farthest flight, most seen airlines, aircraft per hour
 function fillDay(day){
  $("aDay").classList.toggle("hide",!day);if(!day)return;
- const f=day.farthest;$("aDayFar").textContent=f?[km(f.km),f.flight].filter(Boolean).join(" · "):"no position yet";
+ const f=day.farthest;$("aDayFar").textContent=f?[km(f.km),f.flight||(f.hex?f.hex.toUpperCase():null)].filter(Boolean).join(" · "):"no position yet";
  const al=day.airlines||[];$("aDayAir").textContent=al.length?al.map(a=>(AIRLINES[a[0]]||a[0])+" "+a[1]).join(" · "):"–";
- const h=(day.hourly||[]).slice(-24),mx=Math.max(1,...h),bars=$("aDayBars");
- bars.replaceChildren(...h.map((n,i)=>{const b=document.createElement("i");b.style.height=Math.round(100*n/mx)+"%";
-  if(!n)b.classList.add("z");const k=h.length-1-i;b.title=`${n} aircraft, `+(k?`${k} h ago`:"this hour");return b}));
- $("aDayMax").textContent=h.length?"max "+Math.max(0,...h)+"/h":""}
+ // aircraft per hour as text: this hour, the busiest hour and (once there are enough hours) the quietest one;
+ // hours before the counts began (the timer's first run of this version) are left out
+ const h=(day.hourly||[]).slice(-24),hn=typeof day.hour_now==="number"?day.hour_now:Math.floor(Date.now()/3600000)*3600;
+ const first=typeof day.since==="number"?Math.floor(day.since/3600)*3600:-Infinity;
+ const hhmm=t=>new Date(t*1000).toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});
+ const hrs=h.map((n,i)=>({t:hn-(h.length-1-i)*3600,n})).filter(x=>x.t>=first),done=hrs.filter(x=>x.t<hn);
+ const ac=n=>n+" aircraft",span=x=>`${hhmm(x.t)}–${hhmm(x.t+3600)}`,lines=[];
+ const cur=hrs.find(x=>x.t===hn);if(cur)lines.push(`This hour: ${ac(cur.n)}`);
+ if(done.length){const b=done.reduce((a,x)=>x.n>a.n?x:a);lines.push(`Busiest: ${span(b)} · ${ac(b.n)}`)}
+ if(done.length>=6){const q=done.reduce((a,x)=>x.n<a.n?x:a);lines.push(`Quietest: ${span(q)} · ${ac(q.n)}`)}
+ if(hrs.length&&hrs.length<24)lines.push(`Counting since ${hhmm(hrs[0].t)}`);
+ $("aDayHours").replaceChildren(...(lines.length?lines:["–"]).map(t=>{const e=document.createElement("div");e.textContent=t;return e}))}
+// where the aircraft was when heard (OpenStreetMap via the Pi): "Over Fortaleza, Ceará" / "Over the Atlantic Ocean"
+function place(id,r){
+ const p=r&&r.place;let t="";
+ if(p&&p.water)t="Over the "+p.water;
+ else if(p)t="Over "+[p.city,p.state,p.cc&&p.cc!=="br"?p.country:null].filter(Boolean).join(", ");
+ if(t==="Over ")t="";
+ $(id+"O").textContent=t;$(id+"O").classList.toggle("hide",!t);return !!t}
+// scheduled route of the flight number (adsbdb.com via the Pi): "São Paulo (GRU) → Fortaleza (FOR)"
+function route(id,r){
+ const rt=r&&r.route,end=e=>e?`${e.city||e.name||""}${e.iata||e.icao?` (${e.iata||e.icao})`:""}`.trim():"";
+ const t=rt&&rt.origin&&rt.destination?end(rt.origin)+" → "+end(rt.destination):"";
+ $(id+"R").textContent=t?"Route: "+t:"";$(id+"R").classList.toggle("hide",!t)}
 const badImg=new Map();                       // thumbnail address -> when it failed (tried again 2 minutes later)
 // no photo from the Pi: ask planespotters.net from this browser (it answers web pages; once per aircraft per visit)
 const photoCache=new Map();
@@ -225,7 +244,8 @@ async function load(){
  const ls=ad.last_seen,fe=ad.farthest_ever;
  $("aLast").textContent=ls?acName(ls):"–";
  $("aLastS").textContent=ls?[when(ls.ts)].concat(acDetails(ls)).join(" · "):"waiting for the first aircraft";
- photoFor("aLast",ls);photoFor("aFar",fe);fillDay(ad.day||null);
+ photoFor("aLast",ls);photoFor("aFar",fe);route("aLast",ls);route("aFar",fe);
+ const pl1=place("aLast",ls),pl2=place("aFar",fe);$("osmCr").classList.toggle("hide",!(pl1||pl2));fillDay(ad.day||null);
  if(fe){$("aFarK").textContent="Farthest flight detected";$("aFar").textContent=km(fe.km);
   $("aFarS").textContent=[acName(fe)].concat(acDetails(fe).slice(0,1),[when(fe.ts)]).join(" · ")}
  if(!ad.ok){$("aNow").textContent="–";$("aNowS").textContent="receiver offline";if(!fe){$("aFar").textContent="–";$("aFarS").textContent=""}}

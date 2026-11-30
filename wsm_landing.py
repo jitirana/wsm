@@ -81,7 +81,31 @@ def _aircraft(d):
                             by=str(p["by"])[:60] if isinstance(p.get("by"), str) and p["by"] else None)
     else:
         out["photo"] = None
+    out["route"] = _route(d.get("route"))
+    pl = d.get("place")
+    if isinstance(pl, dict):
+        pl = {k: str(pl[k])[:60] if isinstance(pl.get(k), str) and pl[k] else None
+              for k in ("city", "state", "country", "cc", "water")}
+        out["place"] = pl if any(pl.values()) else None
+    else:
+        out["place"] = None
     return out
+
+
+def _route(r):
+    """dict(origin, destination) of dict(iata, icao, city, name) with short strings only, or None"""
+    if not isinstance(r, dict):
+        return None
+    ends = []
+    for k in ("origin", "destination"):
+        e = r.get(k)
+        if not isinstance(e, dict):
+            return None
+        e = {f: str(e[f])[:40] if isinstance(e.get(f), str) and e[f] else None for f in ("iata", "icao", "city", "name")}
+        if not (e["iata"] or e["icao"]):
+            return None
+        ends.append(e)
+    return dict(origin=ends[0], destination=ends[1])
 
 
 def adsb24(path):
@@ -111,12 +135,16 @@ def _day(d):
     f = d.get("farthest")
     far = None
     if isinstance(f, dict) and _num(f.get("km")) is not None:
+        hx = str(f.get("hex") or "").lower()
         far = dict(km=f["km"], flight=str(f["flight"])[:12] if isinstance(f.get("flight"), str) and f["flight"] else None,
+                   hex=hx if len(hx) == 6 and all(c in "0123456789abcdef" for c in hx) else None,
                    ts=int(f["ts"]) if _num(f.get("ts")) is not None else None)
     airlines = [[str(a[0])[:3], int(a[1])] for a in (d.get("airlines") or [])[:4]
                 if isinstance(a, list) and len(a) == 2 and isinstance(a[0], str) and _num(a[1]) is not None]
     hourly = [int(v) if _num(v) is not None else 0 for v in (d.get("hourly") or [])[:24]]
-    return dict(farthest=far, airlines=airlines, hourly=hourly, flights=_num(d.get("flights")))
+    return dict(farthest=far, airlines=airlines, hourly=hourly, flights=_num(d.get("flights")),
+                hour_now=int(d["hour_now"]) if _num(d.get("hour_now")) is not None else None,
+                since=int(d["since"]) if _num(d.get("since")) is not None else None)
 
 
 def _spot(s):

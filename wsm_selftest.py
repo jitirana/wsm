@@ -331,13 +331,65 @@ _a24.update(_st3, dict(now=_t0 + 7200, aircraft=[dict(hex="a3", flight="GLO1513"
             _t0 + 7200, _rx)
 _d = _a24.day_summary(_st3, _t0 + 7200)
 assert _d["airlines"] == [["AZU", 2], ["GLO", 1]] and _d["flights"] == 4                   # "PRABC" is no airline
-assert _d["farthest"]["flight"] == "GLO1513" and 170 < _d["farthest"]["km"] < 180
+assert _d["farthest"]["flight"] == "GLO1513" and _d["farthest"]["hex"] == "a3" and 170 < _d["farthest"]["km"] < 180
+_st4 = {}; _a24.update(_st4, dict(now=_t0, aircraft=[dict(hex="34604f", seen=1, lat=-6.0, lon=-39.0, seen_pos=1)]), _t0, _rx)
+assert _a24.day_summary(_st4, _t0)["farthest"]["hex"] == "34604f" and _a24.day_summary(_st4, _t0)["farthest"]["flight"] is None
 assert len(_d["hourly"]) == 24 and _d["hourly"][-1] == 1 and _d["hourly"][-3] == 4 and sum(_d["hourly"]) == 5
+assert _d["since"] == _t0 and _d["hour_now"] == _t0 + 7200                                  # bars only since the counts began
+_st7 = dict(first=_t0, seen={}, hours={str(_t0): ["a"]}); _a24.update(_st7, None, _t0 + 3600)       # older state: keep its hours
+assert _st7["hours_first"] == _t0
 _a24.update(_st3, None, _t0 + 7200 + 86400 + 60, _rx)                                        # a day later: all forgotten
 assert _st3["info"] == {} and _st3["hours"] == {} and _a24.day_summary(_st3, _t0 + 7200 + 86400 + 60)["farthest"] is None
 json.dump(dict(aircraft_24h=1, window_h=1, updated=int(time.time()), day=dict(_d, airlines=[["AZU", 2], [1, "x"]])), open(_cf, "w"))
 assert _wl.adsb24(_cf)["day"]["airlines"] == [["AZU", 2]] and _wl.adsb24(_cf)["day"]["farthest"]["flight"] == "GLO1513"
-assert 'id="aDayBars"' in _sh and ".hide{display:none!important}" in _sh
+json.dump(dict(aircraft_24h=1, window_h=1, updated=int(time.time()), day=dict(_d, farthest=dict(km=299.0, hex="34604F"))), open(_cf, "w"))
+assert _wl.adsb24(_cf)["day"]["farthest"]["hex"] == "34604f"
+json.dump(dict(aircraft_24h=1, window_h=1, updated=int(time.time()), day=dict(_d, farthest=dict(km=1.0, hex="<b>"))), open(_cf, "w"))
+assert _wl.adsb24(_cf)["day"]["farthest"]["hex"] is None
+assert 'id="aDayHours"' in _sh and ".hide{display:none!important}" in _sh
+_ra = dict(response=dict(flightroute=dict(callsign="TAM3486",
+          origin=dict(iata_code="GRU", icao_code="SBGR", municipality="São Paulo", name="Guarulhos International"),
+          destination=dict(iata_code="FOR", icao_code="SBFZ", municipality="Fortaleza", name="Pinto Martins"))))
+assert _a24.route_from(_ra)["origin"]["iata"] == "GRU" and _a24.route_from(_ra)["destination"]["city"] == "Fortaleza"
+assert _a24.tidy_place("Rio De Janeiro") == "Rio de Janeiro" and _a24.tidy_place("São José Dos Campos") == "São José dos Campos"
+assert _a24.tidy_place("De Kooy") == "De Kooy" and _a24.tidy_place("") is None
+assert _a24.route_from(dict(response="unknown callsign")) is None and _a24.route_from(None) is None
+_rc = []
+def _rfake(url):
+    _rc.append(url)
+    if url.endswith("/TAM3486"):
+        return _ra
+    raise OSError("404")
+_st5 = dict(last=dict(flight="TAM3486", hex="e40001"), farthest=dict(flight="346045", hex="346045"))
+_a24.attach_routes(_st5, _t0, _rfake)
+assert _st5["last"]["route"]["destination"]["iata"] == "FOR" and _st5["farthest"]["route"] is None and len(_rc) == 1
+_a24.attach_routes(_st5, _t0 + 600, _rfake); assert len(_rc) == 1                       # cached for a day
+_rc.clear(); _st6 = dict(last=dict(flight="TAM03486", hex="e40002"))                    # "TAM03486" -> also "TAM3486"
+_a24.attach_routes(_st6, _t0, _rfake)
+assert _st6["last"]["route"]["origin"]["iata"] == "GRU" and [u.rsplit("/", 1)[1] for u in _rc] == ["TAM03486", "TAM3486"]
+json.dump(dict(aircraft_24h=1, window_h=1, updated=int(time.time()), last=dict(_st5["last"], ts=_t0),
+               farthest=dict(ts=_t0, km=1.0, route=dict(origin=dict(iata="<b>" * 30), destination="x"))), open(_cf, "w"))
+_r = _wl.adsb24(_cf)
+assert _r["last_seen"]["route"]["origin"]["city"] == "São Paulo" and _r["farthest_ever"]["route"] is None
+assert 'id="aLastR"' in _sh and 'id="aFarR"' in _sh
+_pa1 = dict(address=dict(city="Fortaleza", state="Ceará", country="Brazil", country_code="br"))
+assert _a24.place_from(_pa1, -3.7, -38.5) == dict(city="Fortaleza", state="Ceará", country="Brazil", cc="br")
+assert _a24.place_from(dict(error="Unable to geocode"), -4.0, -36.0) == dict(water="Atlantic Ocean")
+_pc = []
+def _pfake(url):
+    _pc.append(url)
+    return _pa1
+_st8 = dict(last=dict(flight="X", _lat=-3.71, _lon=-38.54, _km=12.0), farthest=dict(flight="Y", km=250.0, _lat=-3.712, _lon=-38.541, _km=250.0))
+_a24.attach_places(_st8, _t0, _pfake)
+assert _st8["last"]["place"]["city"] == "Fortaleza" and _st8["last"]["place"]["state"] == "Ceará"
+assert _st8["farthest"]["place"]["city"] == "Fortaleza" and len(_pc) == 1                         # same spot: cached
+assert "_lat" not in _a24.public(_st8["last"]) and "place" in _a24.public(_st8["last"])
+json.dump(dict(aircraft_24h=1, window_h=1, updated=int(time.time()), last=dict(ts=_t0, place=dict(city="<b>" * 30, state=5))),
+          open(_cf, "w"))
+assert _wl.adsb24(_cf)["last_seen"]["place"] == dict(city=("<b>" * 30)[:60], state=None, country=None, cc=None, water=None)
+assert 'id="aLastO"' in _sh and 'id="osmCr"' in _sh
+for _fn in ("function place(", "function route(", "function photoFor(", "function photo(", "function fillDay("):    # every function the page calls
+    assert _fn in _sh, _fn
 json.dump(dict(aircraft_24h=7, window_h=5.2, updated=int(time.time())), open(_cf, "w"))
 assert _wl.adsb24(_cf) == dict(aircraft_24h=7, window_h=5.2) and _wl.adsb24(os.path.join(tmp, "none.json")) == {}
 json.dump(dict(aircraft_24h=7, window_h=5.2, updated=int(time.time()) - 3600), open(_cf, "w")); assert _wl.adsb24(_cf) == {}
