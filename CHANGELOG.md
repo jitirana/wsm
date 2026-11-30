@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- Landing page: "Last aircraft seen" and "Farthest flight detected" show a photo of the airframe from planespotters.net,
+  with the photographer's credit and a link to the photo. `tools/wsm_adsb24.py` looks it up only when the aircraft
+  changes and caches the answer (`--no-photos` turns it off); WSM's Content-Security-Policy allows `t.plnspttrs.net`.
 - Landing page: the ADS-B cards "Messages per second" and "Farthest aircraft now" became "Last aircraft seen" (date and time,
   flight, altitude in m, speed in km/h, type) and "Farthest flight detected" (the record distance, with flight, altitude and
   date). `tools/wsm_adsb24.py` keeps both in `adsb24.json`; positions beyond 600 km are ignored as bad decodes.

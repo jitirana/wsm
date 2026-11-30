@@ -301,6 +301,27 @@ json.dump(dict(aircraft_24h=7, window_h=5.2, updated=int(time.time()), last=_st2
 _r = _wl.adsb24(_cf)
 assert _r["last_seen"]["flight"] == "TAM3000" and len(_r["farthest_ever"]["flight"]) == 12 and _r["farthest_ever"]["km"] is None
 assert 'id="aLast"' in _sh and 'id="aFarK"' in _sh
+_pa = dict(photos=[dict(thumbnail_large=dict(src="https://t.plnspttrs.net/1/2_280.jpg"), link="https://www.planespotters.net/photo/1/x",
+                        photographer="Ana")])                                       # aircraft photos (planespotters.net)
+assert _a24.photo_from(_pa) == dict(src="https://t.plnspttrs.net/1/2_280.jpg", link="https://www.planespotters.net/photo/1/x", by="Ana")
+assert _a24.photo_from(dict(photos=[])) is None and _a24.photo_from(None) is None
+assert _a24.photo_from(dict(photos=[dict(thumbnail=dict(src="https://evil.example/x.jpg"), link="https://www.planespotters.net/p")])) is None
+_calls = []
+def _fake(url):
+    _calls.append(url)
+    if url.endswith("e48004"):
+        return _pa
+    raise OSError("offline")
+_a24.attach_photos(_st2, _t0 + 3600, _fake)
+assert _st2["last"]["photo"]["by"] == "Ana" and _st2["farthest"]["photo"] is None and len(_calls) == 2
+_a24.attach_photos(_st2, _t0 + 3700, _fake); assert len(_calls) == 2                       # cached: no new lookups
+_a24.attach_photos(_st2, _t0 + 3600 + 86400 + 1, _fake); assert len(_calls) == 3           # a miss is retried after a day
+json.dump(dict(aircraft_24h=1, window_h=1, updated=int(time.time()), last=_st2["last"],
+               farthest=dict(_st2["farthest"], photo=dict(src="javascript:alert(1)", link="https://www.planespotters.net/"))),
+          open(_cf, "w"))
+_r = _wl.adsb24(_cf)
+assert _r["last_seen"]["photo"]["src"].startswith("https://t.plnspttrs.net/") and _r["farthest_ever"]["photo"] is None
+assert "https://t.plnspttrs.net" in wsm_web.CSP and 'id="aLastImg"' in _sh and 'id="aFarCrA"' in _sh
 json.dump(dict(aircraft_24h=7, window_h=5.2, updated=int(time.time())), open(_cf, "w"))
 assert _wl.adsb24(_cf) == dict(aircraft_24h=7, window_h=5.2) and _wl.adsb24(os.path.join(tmp, "none.json")) == {}
 json.dump(dict(aircraft_24h=7, window_h=5.2, updated=int(time.time()) - 3600), open(_cf, "w")); assert _wl.adsb24(_cf) == {}

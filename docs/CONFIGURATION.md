@@ -102,6 +102,15 @@ the farthest). Positions beyond 600 km are ignored as bad decodes. Both stay on 
 the tool has seen a position, the third card shows the farthest aircraft in range now. To restart the record, stop the
 timer, delete `farthest` from `~/wsm/data/adsb24_state.json` and start the timer again.
 
+**Aircraft photos.** When the last aircraft or the farthest one changes, the same tool asks planespotters.net's public API
+(`api.planespotters.net/pub/photos/hex/<ICAO address>`) for a photo of that airframe and stores the thumbnail address, the
+link to the photo page and the photographer in `adsb24.json`. Answers are cached in the state file (a week when there is a
+photo, a day when there is none or the API did not answer), so it asks a few times an hour at most. The page loads the
+thumbnail straight from planespotters.net (`t.plnspttrs.net`, allowed in WSM's Content-Security-Policy) and shows
+"Photo © photographer / planespotters.net" with a link to the photo, as planespotters.net asks; nothing is copied to the
+Pi. Many small and business aircraft have no photo: then the card has none. To turn the lookups off, add `--no-photos` to
+`ExecStart` in `wsm-adsb24.service`.
+
 ## Radio
 
 `radios` is a list; WSM is tested with one SDRplay RSP2.
