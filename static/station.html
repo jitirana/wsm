@@ -167,13 +167,14 @@ function place(id,r){
  $(id+"O").textContent=t;$(id+"O").classList.toggle("hide",!t);return !!t}
 // health of the ADS-B radio (readsb, last 15 minutes): status, messages, signal, noise, strong signals
 function fillRx(ok,r){
- const L=[],f=(v,u)=>v==null?"–":v.toLocaleString("en-US",{maximumFractionDigits:1})+u;
+ const L=[],f=(v,u)=>v==null?"–":v.toLocaleString("en-US",{maximumFractionDigits:1}).replace("-","−")+u;
  if(!ok)L.push("● Receiver offline");
  else if(!r)L.push("● Receiving");
  else{
   L.push(r.msg_rate?"● Receiving":"● No messages in the last 15 min");
   L.push(`Messages: ${f(r.msg_rate," /s")}`);
-  if(r.signal!=null||r.peak!=null)L.push(`Signal: ${f(r.signal," dBFS")} avg · ${f(r.peak," dBFS")} peak`);
+  if(r.signal!=null)L.push(`Average signal: ${f(r.signal," dBFS")}`);
+  if(r.peak!=null)L.push(`Strongest signal: ${f(r.peak," dBFS")}`);
   if(r.noise!=null)L.push(`Noise: ${f(r.noise," dBFS")}`);
   if(r.strong_pct!=null)L.push(`Strong signals: ${f(r.strong_pct," %")}`+(r.strong_pct>10?" · gain may be too high":""));
  }
