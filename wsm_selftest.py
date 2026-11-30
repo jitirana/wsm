@@ -335,6 +335,9 @@ assert _d["farthest"]["flight"] == "GLO1513" and _d["farthest"]["hex"] == "a3" a
 _st4 = {}; _a24.update(_st4, dict(now=_t0, aircraft=[dict(hex="34604f", seen=1, lat=-6.0, lon=-39.0, seen_pos=1)]), _t0, _rx)
 assert _a24.day_summary(_st4, _t0)["farthest"]["hex"] == "34604f" and _a24.day_summary(_st4, _t0)["farthest"]["flight"] is None
 assert len(_d["hourly"]) == 24 and _d["hourly"][-1] == 1 and _d["hourly"][-3] == 4 and sum(_d["hourly"]) == 5
+assert _d["since"] == _t0 and _d["hour_now"] == _t0 + 7200                                  # bars only since the counts began
+_st7 = dict(first=_t0, seen={}, hours={str(_t0): ["a"]}); _a24.update(_st7, None, _t0 + 3600)       # older state: keep its hours
+assert _st7["hours_first"] == _t0
 _a24.update(_st3, None, _t0 + 7200 + 86400 + 60, _rx)                                        # a day later: all forgotten
 assert _st3["info"] == {} and _st3["hours"] == {} and _a24.day_summary(_st3, _t0 + 7200 + 86400 + 60)["farthest"] is None
 json.dump(dict(aircraft_24h=1, window_h=1, updated=int(time.time()), day=dict(_d, airlines=[["AZU", 2], [1, "x"]])), open(_cf, "w"))
@@ -367,6 +370,8 @@ json.dump(dict(aircraft_24h=1, window_h=1, updated=int(time.time()), last=dict(_
 _r = _wl.adsb24(_cf)
 assert _r["last_seen"]["route"]["origin"]["city"] == "São Paulo" and _r["farthest_ever"]["route"] is None
 assert 'id="aLastR"' in _sh and 'id="aFarR"' in _sh
+for _fn in ("function route(", "function photoFor(", "function photo(", "function fillDay("):    # every function the page calls
+    assert _fn in _sh, _fn
 json.dump(dict(aircraft_24h=7, window_h=5.2, updated=int(time.time())), open(_cf, "w"))
 assert _wl.adsb24(_cf) == dict(aircraft_24h=7, window_h=5.2) and _wl.adsb24(os.path.join(tmp, "none.json")) == {}
 json.dump(dict(aircraft_24h=7, window_h=5.2, updated=int(time.time()) - 3600), open(_cf, "w")); assert _wl.adsb24(_cf) == {}

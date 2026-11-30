@@ -52,6 +52,7 @@ footer{color:var(--mute);font-size:13px;padding:20px 0 34px;border-top:1px solid
 .bars{display:flex;align-items:flex-end;gap:2px;height:56px;margin-top:4px}
 .bars i{flex:1;background:var(--acc);border-radius:2px 2px 0 0;min-height:2px;opacity:.85}
 .bars i.z{background:var(--line);opacity:1}
+.bars i.u{visibility:hidden}
 .axis{display:flex;justify-content:space-between;color:var(--mute);font-size:12px}
 .rt{color:var(--ink);margin-top:2px}
 .cr{font-size:12px;margin-top:4px;color:var(--mute)}.cr a{color:var(--mute)}
@@ -91,7 +92,7 @@ footer{color:var(--mute);font-size:13px;padding:20px 0 34px;border-top:1px solid
     <div><div class="lbl">Farthest in 24 h</div><div id="aDayFar">–</div></div>
     <div><div class="lbl">Most seen airlines</div><div id="aDayAir">–</div></div>
     <div><div class="lbl">Aircraft per hour</div><div class="bars" id="aDayBars"></div>
-     <div class="axis"><span>24 h ago</span><span id="aDayMax"></span><span>now</span></div></div>
+     <div class="axis"><span id="aDayFrom">24 h ago</span><span id="aDayMax"></span><span>now</span></div></div>
    </div></div>
   <div class="card"><div class="k">Last aircraft seen</div><div class="v" id="aLast">–</div><div class="s" id="aLastS">&nbsp;</div><div class="s rt hide" id="aLastR"></div>
    <a class="ph hide" id="aLastPh" target="_blank" rel="noopener"><img id="aLastImg" alt="" referrerpolicy="origin"></a>
@@ -146,10 +147,17 @@ function fillDay(day){
  $("aDay").classList.toggle("hide",!day);if(!day)return;
  const f=day.farthest;$("aDayFar").textContent=f?[km(f.km),f.flight||(f.hex?f.hex.toUpperCase():null)].filter(Boolean).join(" · "):"no position yet";
  const al=day.airlines||[];$("aDayAir").textContent=al.length?al.map(a=>(AIRLINES[a[0]]||a[0])+" "+a[1]).join(" · "):"–";
- const h=(day.hourly||[]).slice(-24),mx=Math.max(1,...h),bars=$("aDayBars");
- bars.replaceChildren(...h.map((n,i)=>{const b=document.createElement("i");b.style.height=Math.round(100*n/mx)+"%";
-  if(!n)b.classList.add("z");const k=h.length-1-i;b.title=`${n} aircraft, `+(k?`${k} h ago`:"this hour");return b}));
- $("aDayMax").textContent=h.length?"max "+Math.max(0,...h)+"/h":""}
+ // 24 hourly slots; the hours before the counts began (the timer's first run of this version) stay blank, not zero
+ const h=(day.hourly||[]).slice(-24),hn=typeof day.hour_now==="number"?day.hour_now:Math.floor(Date.now()/3600000)*3600;
+ const first=typeof day.since==="number"?Math.floor(day.since/3600)*3600:-Infinity;
+ const hhmm=t=>new Date(t*1000).toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});
+ const mx=Math.max(1,...h),bars=$("aDayBars");
+ bars.replaceChildren(...h.map((n,i)=>{const b=document.createElement("i"),t0=hn-(h.length-1-i)*3600;
+  if(t0<first){b.classList.add("u");return b}
+  b.style.height=Math.round(100*n/mx)+"%";if(!n)b.classList.add("z");
+  b.title=`${hhmm(t0)}–${hhmm(t0+3600)} · ${n} aircraft`;return b}));
+ $("aDayFrom").textContent=h.length?hhmm(hn-(h.length-1)*3600):"";
+ $("aDayMax").textContent=h.length?"peak "+Math.max(0,...h)+" aircraft/h":""}
 // scheduled route of the flight number (adsbdb.com via the Pi): "São Paulo (GRU) → Fortaleza (FOR)"
 function route(id,r){
  const rt=r&&r.route,end=e=>e?`${e.city||e.name||""}${e.iata||e.icao?` (${e.iata||e.icao})`:""}`.trim():"";

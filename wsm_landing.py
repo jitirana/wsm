@@ -135,7 +135,9 @@ def _day(d):
     airlines = [[str(a[0])[:3], int(a[1])] for a in (d.get("airlines") or [])[:4]
                 if isinstance(a, list) and len(a) == 2 and isinstance(a[0], str) and _num(a[1]) is not None]
     hourly = [int(v) if _num(v) is not None else 0 for v in (d.get("hourly") or [])[:24]]
-    return dict(farthest=far, airlines=airlines, hourly=hourly, flights=_num(d.get("flights")))
+    return dict(farthest=far, airlines=airlines, hourly=hourly, flights=_num(d.get("flights")),
+                hour_now=int(d["hour_now"]) if _num(d.get("hour_now")) is not None else None,
+                since=int(d["since"]) if _num(d.get("since")) is not None else None)
 
 
 def _spot(s):

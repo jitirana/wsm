@@ -72,6 +72,8 @@ def update(state, aircraft_json, now=None, receiver=None):
     now = float(now if now is not None else time.time())
     seen = state.setdefault("seen", {})
     state.setdefault("first", now)
+    if "hours_first" not in state:                # when the per-hour counts started (older versions had none)
+        state["hours_first"] = min([float(k) for k in state.get("hours") or {}] + [now])
     if aircraft_json and now - float(aircraft_json.get("now", 0)) < 120:      # readsb is running
         live = []
         for a in aircraft_json.get("aircraft", []):
@@ -139,7 +141,8 @@ def day_summary(state, now=None):
     cur = int(now // 3600 * 3600)
     hourly = [len(hours.get(str(cur - k * 3600), [])) for k in range(23, -1, -1)]
     return dict(farthest=None if far is None else dict(flight=far.get("f"), hex=far_hex, km=far["km"], ts=far.get("kt")),
-                airlines=[[c, n] for c, n in top], hourly=hourly, flights=sum(1 for i in info.values() if i.get("f")))
+                airlines=[[c, n] for c, n in top], hourly=hourly, flights=sum(1 for i in info.values() if i.get("f")),
+                hour_now=cur, since=int(state.get("hours_first", now)))
 
 
 def _fetch(url, contact=None):
