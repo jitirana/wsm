@@ -330,6 +330,7 @@ assert "https://t.plnspttrs.net" in wsm_web.CSP and "connect-src 'self' https://
 assert 'id="aLastImg"' in _sh and 'id="aFarCrA"' in _sh and "api.planespotters.net/pub/photos/hex/" in _sh
 assert 'id="aLastNo"' in _sh and 'id="aFarNo"' in _sh and "Counting since" not in _sh   # "no photo" note; hours carry a date
 assert 'span=x=>`${day1(x.t)}, ' in _sh
+assert 'id="aDayFar"' not in _sh and 'id="aDayAir"' not in _sh and 'year:"numeric"}' in _sh  # hours only, dated dd/mm/yyyy
 _st3 = {}                                                         # the last 24 h under the first card
 _a24.update(_st3, dict(now=_t0, aircraft=[dict(hex="a1", flight="AZU4100", seen=1, lat=-6.0, lon=-39.0, seen_pos=1),
                                          dict(hex="a2", flight="AZU2200", seen=1), dict(hex="a3", flight="GLO1513", seen=1),
