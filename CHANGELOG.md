@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- Landing page: a route from adsbdb.com is shown only when the aircraft is flying it (near the line between the airports,
+  between them and heading for the destination); otherwise "Route: not identified". Flight numbers are reused for other
+  legs, which showed e.g. Maceió → Belo Horizonte for an aircraft over Ceará heading east.
 - Landing page: the first ADS-B card shows the health of the ADS-B radio (readsb, last 15 minutes): status, messages per
   second, mean and peak signal, noise and strong signals, with a hint when the gain may be too high. Nothing about the Pi.
 - Landing page: the last aircraft and the farthest one show where they were when heard ("Over Fortaleza, Ceará",

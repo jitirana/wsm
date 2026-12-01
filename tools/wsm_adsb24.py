@@ -93,7 +93,8 @@ def update(state, aircraft_json, now=None, receiver=None):
                                  speed_kmh=_speed_kmh(a))
             if a.get("lat") is not None and a.get("lon") is not None and float(a.get("seen_pos", 999)) < 60:
                 # where it was, for the place name; "_" keys stay in the state file (see public())
-                state["last"].update(_lat=float(a["lat"]), _lon=float(a["lon"]), _km=_dist_km(a, receiver))
+                state["last"].update(_lat=float(a["lat"]), _lon=float(a["lon"]), _km=_dist_km(a, receiver),
+                                     _trk=_track(a))
         info, hours = state.setdefault("info", {}), state.setdefault("hours", {})
         hour = hours.setdefault(str(int(now // 3600 * 3600)), [])
         for a in live:                                                    # per aircraft of the last 24 h, for "day"
@@ -116,7 +117,8 @@ def update(state, aircraft_json, now=None, receiver=None):
                 i["km"], i["kt"] = round(km, 1), int(now - float(a.get("seen_pos", 0)))
             if km > float(best.get("km", -1)):
                 best = dict(ts=int(now - float(a.get("seen_pos", 0))), km=round(km, 1), **_ident(a), alt_m=_alt_m(a),
-                            speed_kmh=_speed_kmh(a), _lat=float(a["lat"]), _lon=float(a["lon"]), _km=km)
+                            speed_kmh=_speed_kmh(a), _lat=float(a["lat"]), _lon=float(a["lon"]), _km=km,
+                            _trk=_track(a))
         if best:
             state["farthest"] = best
     for h in [h for h, t in seen.items() if now - t > DAY]:
@@ -204,6 +206,47 @@ def tidy_place(name):
     return " ".join(w if i == 0 or w.lower() not in _LOWER else w.lower() for i, w in enumerate(words)) or None
 
 
+def _track(a):
+    t = a.get("track", a.get("true_heading", a.get("mag_heading")))
+    return float(t) % 360 if isinstance(t, (int, float)) and not isinstance(t, bool) else None
+
+
+ROUTE_OFF_KM = 300          # farther than this from the line origin -> destination: not on that route
+
+
+def _gc(lat1, lon1, lat2, lon2):
+    """great circle: (distance in km, initial bearing in degrees) from point 1 to point 2"""
+    r = math.pi / 180
+    p1, p2, dl = lat1 * r, lat2 * r, (lon2 - lon1) * r
+    h = math.sin((p2 - p1) / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    d = 2 * 6371.0 * math.asin(min(1.0, math.sqrt(h)))
+    b = math.atan2(math.sin(dl) * math.cos(p2), math.cos(p1) * math.sin(p2) - math.sin(p1) * math.cos(p2) * math.cos(dl))
+    return d, (b / r) % 360
+
+
+def route_plausible(rec, route):
+    """True when the aircraft (rec: _lat, _lon, _trk) is on the route: near the line between the airports, between them,
+    and heading for the destination. False (route of another leg, or no position to check it) otherwise."""
+    if not route or rec.get("_lat") is None or rec.get("_lon") is None:
+        return False
+    o, d = route.get("origin") or {}, route.get("destination") or {}
+    if None in (o.get("lat"), o.get("lon"), d.get("lat"), d.get("lon")):
+        return False
+    lat, lon = rec["_lat"], rec["_lon"]
+    d12, b12 = _gc(o["lat"], o["lon"], d["lat"], d["lon"])
+    d13, b13 = _gc(o["lat"], o["lon"], lat, lon)
+    d23, _ = _gc(d["lat"], d["lon"], lat, lon)
+    xt = abs(math.asin(max(-1.0, min(1.0, math.sin(d13 / 6371.0) * math.sin(math.radians(b13 - b12))))) * 6371.0)
+    if xt > ROUTE_OFF_KM or d13 > d12 + ROUTE_OFF_KM or d23 > d12 + ROUTE_OFF_KM:
+        return False
+    trk = rec.get("_trk")
+    if trk is not None and d23 > 50:                       # close to the destination the heading says little
+        _, to_dest = _gc(lat, lon, d["lat"], d["lon"])
+        if abs((to_dest - trk + 540) % 360 - 180) > 90:     # flying away from the destination: the other leg
+            return False
+    return True
+
+
 def route_from(answer):
     """adsbdb.com answer -> dict(origin, destination), each dict(iata, icao, city, name), or None"""
     try:
@@ -218,6 +261,8 @@ def route_from(answer):
         out = {k: (str(e[src]).strip()[:40] or None) if isinstance(e.get(src), str) else None
                for k, src in (("iata", "iata_code"), ("icao", "icao_code"), ("city", "municipality"), ("name", "name"))}
         out["city"], out["name"] = tidy_place(out["city"]), tidy_place(out["name"])
+        for k in ("latitude", "longitude"):                    # airport position, to check the route against the flight
+            out[k[:3]] = float(e[k]) if isinstance(e.get(k), (int, float)) and not isinstance(e.get(k), bool) else None
         return out if out["iata"] or out["icao"] else None
     o, d = end(ends[0]), end(ends[1])
     return dict(origin=o, destination=d) if o and d else None
@@ -247,7 +292,9 @@ def attach_routes(state, now, fetch):
             if r is None and c is not None:
                 r = c.get("r")
             cache[cs] = c = dict(t=now, r=r)
-        rec["route"] = c.get("r")
+        r = c.get("r")
+        # flight numbers are reused for other legs: show the route only when this flight is really flying it
+        rec["route"] = r if route_plausible(rec, r) else None
     for cs in [cs for cs, c in cache.items() if now - float(c.get("t", 0)) > 2 * DAY]:
         del cache[cs]
 

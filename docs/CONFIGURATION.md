@@ -112,7 +112,10 @@ how many sent a flight number. After an update these numbers fill in over the fo
 asks adsbdb.com (`api.adsbdb.com/v0/callsign/<flight number>`, free, no key) for the scheduled route of the flight
 number, caches it a day and stores it in `adsb24.json` (`route`: origin and destination with IATA/ICAO code and city).
 The cards show "Route: Salvador (SSA) → São Paulo (GRU)"; it is the route on record for that flight number, which is
-usually but not always the one flown that day. Aircraft without an airline flight number get no route line.
+usually but not always the one flown that day: airlines reuse flight numbers for other legs. So the route is shown
+only when it fits the flight: the aircraft is within 300 km of the line between the two airports, between them, and
+(when readsb gives its track) heading for the destination. Otherwise, and for aircraft without an airline flight
+number, the card says "Route: not identified".
 `--no-routes` turns the lookups off.
 
 **Receiver health.** The first card ends with the health of the ADS-B radio, from readsb's `stats.json` (last 15
