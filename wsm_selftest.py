@@ -316,6 +316,11 @@ _a24.attach_photos(_st2, _t0 + 3600, _fake)
 assert _st2["last"]["photo"]["by"] == "Ana" and _st2["farthest"]["photo"] is None and len(_calls) == 2
 _a24.attach_photos(_st2, _t0 + 3700, _fake); assert len(_calls) == 2                       # cached: no new lookups
 _a24.attach_photos(_st2, _t0 + 3600 + 86400 + 1, _fake); assert len(_calls) == 3           # a miss is retried after a day
+_st5p = dict(last=dict(hex="e49312")); _n5 = []
+def _bad(u): _n5.append(u); raise OSError("timeout")
+_a24.attach_photos(_st5p, _t0, _bad); _a24.attach_photos(_st5p, _t0 + 300, _bad); assert len(_n5) == 1
+_a24.attach_photos(_st5p, _t0 + 601, lambda u: {"photos": []})                             # a failed lookup is retried after 10 min, not a day
+assert len(_n5) == 1 and _st5p["photos"]["e49312"].get("err") is None and "photo" in _st5p["last"]
 json.dump(dict(aircraft_24h=1, window_h=1, updated=int(time.time()), last=_st2["last"],
                farthest=dict(_st2["farthest"], photo=dict(src="javascript:alert(1)", link="https://www.planespotters.net/"))),
           open(_cf, "w"))
