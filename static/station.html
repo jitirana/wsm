@@ -94,10 +94,12 @@ footer{color:var(--mute);font-size:13px;padding:20px 0 34px;border-top:1px solid
    </div></div>
   <div class="card"><div class="k">Last aircraft seen</div><div class="v" id="aLast">–</div><div class="s" id="aLastS">&nbsp;</div><div class="s rt hide" id="aLastO"></div><div class="s rt hide" id="aLastR"></div>
    <a class="ph hide" id="aLastPh" target="_blank" rel="noopener"><img id="aLastImg" alt="" referrerpolicy="origin"></a>
-   <div class="cr hide" id="aLastCr"><a id="aLastCrA" target="_blank" rel="noopener"></a></div></div>
+   <div class="cr hide" id="aLastCr"><a id="aLastCrA" target="_blank" rel="noopener"></a></div>
+   <div class="cr hide" id="aLastNo">No photo of this aircraft on planespotters.net</div></div>
   <div class="card"><div class="k" id="aFarK">Farthest flight detected</div><div class="v" id="aFar">–</div><div class="s" id="aFarS">&nbsp;</div><div class="s rt hide" id="aFarO"></div><div class="s rt hide" id="aFarR"></div>
    <a class="ph hide" id="aFarPh" target="_blank" rel="noopener"><img id="aFarImg" alt="" referrerpolicy="origin"></a>
-   <div class="cr hide" id="aFarCr"><a id="aFarCrA" target="_blank" rel="noopener"></a></div></div>
+   <div class="cr hide" id="aFarCr"><a id="aFarCrA" target="_blank" rel="noopener"></a></div>
+   <div class="cr hide" id="aFarNo">No photo of this aircraft on planespotters.net</div></div>
  </div>
  <div class="cr hide" id="osmCr">Places: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></div>
  <div class="btns"><a class="btn hide" id="adsbBtn" href="#">Open the live aircraft map</a></div>
@@ -130,7 +132,7 @@ const acDetails=r=>[r.alt_m!=null?r.alt_m.toLocaleString("en-US")+" m":null,r.sp
 // aircraft photo thumbnail from planespotters.net, with the photographer's credit and a link to the photo page
 function photo(id,r){
  const p=r&&r.photo,ok=p&&/^https:\/\/t\.plnspttrs\.net\//.test(p.src||"")&&/^https:\/\/www\.planespotters\.net\//.test(p.link||"")&&!(Date.now()-(badImg.get(p.src)||0)<120000);
- $(id+"Ph").classList.toggle("hide",!ok);$(id+"Cr").classList.toggle("hide",!ok);
+ $(id+"Ph").classList.toggle("hide",!ok);$(id+"Cr").classList.toggle("hide",!ok);$(id+"No").classList.add("hide");
  if(!ok)return;
  const img=$(id+"Img"),retry=badImg.delete(p.src);
  if(img.getAttribute("src")!==p.src||retry){img.removeAttribute("src");img.src=p.src;img.alt="Photo of "+acName(r)}
@@ -152,11 +154,11 @@ function fillDay(day){
  const first=typeof day.since==="number"?Math.floor(day.since/3600)*3600:-Infinity;
  const hhmm=t=>new Date(t*1000).toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});
  const hrs=h.map((n,i)=>({t:hn-(h.length-1-i)*3600,n})).filter(x=>x.t>=first),done=hrs.filter(x=>x.t<hn);
- const ac=n=>n+" aircraft",span=x=>`${hhmm(x.t)}–${hhmm(x.t+3600)}`,lines=[];
+ const day1=t=>new Date(t*1000).toLocaleDateString("en-GB",{day:"numeric",month:"short"});
+ const ac=n=>n+" aircraft",span=x=>`${day1(x.t)}, ${hhmm(x.t)}–${hhmm(x.t+3600)}`,lines=[];
  const cur=hrs.find(x=>x.t===hn);if(cur)lines.push(`This hour: ${ac(cur.n)}`);
  if(done.length){const b=done.reduce((a,x)=>x.n>a.n?x:a);lines.push(`Busiest: ${span(b)} · ${ac(b.n)}`)}
  if(done.length>=6){const q=done.reduce((a,x)=>x.n<a.n?x:a);lines.push(`Quietest: ${span(q)} · ${ac(q.n)}`)}
- if(hrs.length&&hrs.length<24)lines.push(`Counting since ${hhmm(hrs[0].t)}`);
  $("aDayHours").replaceChildren(...(lines.length?lines:["–"]).map(t=>{const e=document.createElement("div");e.textContent=t;return e}))}
 // where the aircraft was when heard (OpenStreetMap via the Pi): "Over Fortaleza, Ceará" / "Over the Atlantic Ocean"
 function place(id,r){
@@ -188,16 +190,18 @@ function route(id,r){
  $(id+"R").textContent=t?"Route: "+t:(r?"Route: not identified":"");$(id+"R").classList.toggle("hide",!r)}
 const badImg=new Map();                       // thumbnail address -> when it failed (tried again 2 minutes later)
 // no photo from the Pi: ask planespotters.net from this browser (it answers web pages; once per aircraft per visit)
-const photoCache=new Map();
+const photoCache=new Map(),photoNow={};      // hex -> "wait" | null (no photo) | photo; card -> hex it shows
 function photoFor(id,r){
+ photoNow[id]=r&&r.hex;
  if(!r||r.photo||!/^[0-9a-f]{6}$/.test(r.hex||""))return photo(id,r);
  const c=photoCache.get(r.hex);
- if(c!==undefined)return photo(id,Object.assign({},r,{photo:c}));
- photo(id,null);photoCache.set(r.hex,null);
- fetch("https://api.planespotters.net/pub/photos/hex/"+r.hex,{mode:"cors",credentials:"omit"}).then(x=>x.ok?x.json():null).then(j=>{
+ if(c==="wait")return photo(id,null);
+ if(c!==undefined){photo(id,Object.assign({},r,{photo:c}));if(c===null)$(id+"No").classList.remove("hide");return}
+ photo(id,null);photoCache.set(r.hex,"wait");
+ fetch("https://api.planespotters.net/pub/photos/hex/"+r.hex,{mode:"cors",credentials:"omit"}).then(x=>{if(!x.ok)throw new Error(x.status);return x.json()}).then(j=>{
   const p=j&&(j.photos||[])[0],t=p&&(p.thumbnail_large||p.thumbnail||{});
   const v=p?{src:String(t.src||""),link:String(p.link||""),by:String(p.photographer||"").slice(0,60)}:null;
-  photoCache.set(r.hex,v);photo(id,Object.assign({},r,{photo:v}))}).catch(()=>{})}
+  photoCache.set(r.hex,v);if(photoNow[id]===r.hex)photoFor(id,r)}).catch(()=>{photoCache.delete(r.hex)})}  // failed: asked again next refresh
 for(const id of ["aLast","aFar"])$(id+"Img").addEventListener("error",()=>{badImg.set($(id+"Img").getAttribute("src"),Date.now());
  $(id+"Ph").classList.add("hide");$(id+"Cr").classList.add("hide")});
 const safeUrl=u=>/^https?:\/\//i.test(String(u||""))?String(u):"#";
