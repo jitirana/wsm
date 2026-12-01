@@ -87,8 +87,6 @@ footer{color:var(--mute);font-size:13px;padding:20px 0 34px;border-top:1px solid
  <div class="grid">
   <div class="card"><div class="k" id="aNowK">Aircraft in range now</div><div class="v" id="aNow">–</div><div class="s" id="aNowS">&nbsp;</div>
    <div class="day hide" id="aDay">
-    <div><div class="lbl">Farthest in 24 h</div><div id="aDayFar">–</div></div>
-    <div><div class="lbl">Most seen airlines</div><div id="aDayAir">–</div></div>
     <div><div class="lbl">Aircraft per hour</div><div id="aDayHours">–</div></div>
     <div><div class="lbl">Receiver</div><div id="aRx">–</div></div>
    </div></div>
@@ -139,22 +137,16 @@ function photo(id,r){
  $(id+"Ph").href=p.link;$(id+"CrA").href=p.link;
  $(id+"CrA").textContent="Photo © "+(p.by||"unknown")+" / planespotters.net"}
 // a thumbnail that does not load (removed photo, blocked request): hide the empty box and its credit
-const AIRLINES={AZU:"Azul",TAM:"LATAM",LAN:"LATAM",LPE:"LATAM",GLO:"Gol",PTB:"Voepass",TAP:"TAP",AFR:"Air France",
- KLM:"KLM",IBE:"Iberia",DLH:"Lufthansa",BAW:"British Airways",AAL:"American",UAL:"United",DAL:"Delta",CMP:"Copa",
- ARG:"Aerolíneas Argentinas",AVA:"Avianca",UAE:"Emirates",QTR:"Qatar",ETH:"Ethiopian",RAM:"Royal Air Maroc",
- ITY:"ITA",SWR:"Swiss",THY:"Turkish",ACA:"Air Canada",AEA:"Air Europa",FDX:"FedEx",UPS:"UPS",ABJ:"Abaeté",TTL:"Total"};
-// the last 24 h under the first card: farthest flight, most seen airlines, aircraft per hour
+// the last 24 h under the first card: aircraft per hour
 function fillDay(day){
  $("aDay").classList.toggle("hide",!day);if(!day)return;
- const f=day.farthest;$("aDayFar").textContent=f?[km(f.km),f.flight||(f.hex?f.hex.toUpperCase():null)].filter(Boolean).join(" · "):"no position yet";
- const al=day.airlines||[];$("aDayAir").textContent=al.length?al.map(a=>(AIRLINES[a[0]]||a[0])+" "+a[1]).join(" · "):"–";
  // aircraft per hour as text: this hour, the busiest hour and (once there are enough hours) the quietest one;
  // hours before the counts began (the timer's first run of this version) are left out
  const h=(day.hourly||[]).slice(-24),hn=typeof day.hour_now==="number"?day.hour_now:Math.floor(Date.now()/3600000)*3600;
  const first=typeof day.since==="number"?Math.floor(day.since/3600)*3600:-Infinity;
  const hhmm=t=>new Date(t*1000).toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});
  const hrs=h.map((n,i)=>({t:hn-(h.length-1-i)*3600,n})).filter(x=>x.t>=first),done=hrs.filter(x=>x.t<hn);
- const day1=t=>new Date(t*1000).toLocaleDateString("en-GB",{day:"numeric",month:"short"});
+ const day1=t=>new Date(t*1000).toLocaleDateString("en-GB",{day:"2-digit",month:"2-digit",year:"numeric"});
  const ac=n=>n+" aircraft",span=x=>`${day1(x.t)}, ${hhmm(x.t)}–${hhmm(x.t+3600)}`,lines=[];
  const cur=hrs.find(x=>x.t===hn);if(cur)lines.push(`This hour: ${ac(cur.n)}`);
  if(done.length){const b=done.reduce((a,x)=>x.n>a.n?x:a);lines.push(`Busiest: ${span(b)} · ${ac(b.n)}`)}
