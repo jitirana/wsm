@@ -34,7 +34,8 @@ PHOTO_API = "https://api.planespotters.net/pub/photos/hex/{}"
 PHOTO_SRC = "https://t.plnspttrs.net/"                   # thumbnails (allowed in the page's Content-Security-Policy)
 PHOTO_LINK = "https://www.planespotters.net/"
 PHOTO_KEEP = 7 * DAY                                    # ask again after a week (a newer photo may exist)
-PHOTO_MISS = DAY                                        # no photo / no answer: ask again after a day
+PHOTO_MISS = DAY                                        # no photo of this aircraft: ask again after a day
+PHOTO_RETRY = 600                                       # the lookup failed (network, timeout): ask again in 10 minutes
 PHOTO_CACHE = 300                                       # aircraft kept in the cache
 ROUTE_API = "https://api.adsbdb.com/v0/callsign/{}"     # scheduled route of a flight number (adsbdb.com, no key)
 ROUTE_KEEP = DAY                                        # routes change with the schedule: ask again after a day
@@ -185,12 +186,13 @@ def attach_photos(state, now, fetch):
         if not h:
             continue
         c = cache.get(h)
-        if c is None or now - float(c.get("t", 0)) > (PHOTO_KEEP if c.get("p") else PHOTO_MISS):
+        wait = PHOTO_KEEP if (c or {}).get("p") else PHOTO_RETRY if (c or {}).get("err") else PHOTO_MISS
+        if c is None or now - float(c.get("t", 0)) > wait:
             try:
-                p = photo_from(fetch(PHOTO_API.format(h)))
-            except Exception:                    # no internet, timeout, bad answer: the cards work without a photo
-                p = (c or {}).get("p")
-            cache[h] = c = dict(t=now, p=p)
+                c = dict(t=now, p=photo_from(fetch(PHOTO_API.format(h))))
+            except Exception:                    # no internet, timeout, refused: not "no photo", so ask again soon
+                c = dict(t=now, p=(c or {}).get("p"), err=True)
+            cache[h] = c
         rec["photo"] = c.get("p")
     if len(cache) > PHOTO_CACHE:                # forget the oldest lookups
         for h in sorted(cache, key=lambda k: cache[k].get("t", 0))[:len(cache) - PHOTO_CACHE]:

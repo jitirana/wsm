@@ -316,6 +316,11 @@ _a24.attach_photos(_st2, _t0 + 3600, _fake)
 assert _st2["last"]["photo"]["by"] == "Ana" and _st2["farthest"]["photo"] is None and len(_calls) == 2
 _a24.attach_photos(_st2, _t0 + 3700, _fake); assert len(_calls) == 2                       # cached: no new lookups
 _a24.attach_photos(_st2, _t0 + 3600 + 86400 + 1, _fake); assert len(_calls) == 3           # a miss is retried after a day
+_st5p = dict(last=dict(hex="e49312")); _n5 = []
+def _bad(u): _n5.append(u); raise OSError("timeout")
+_a24.attach_photos(_st5p, _t0, _bad); _a24.attach_photos(_st5p, _t0 + 300, _bad); assert len(_n5) == 1
+_a24.attach_photos(_st5p, _t0 + 601, lambda u: {"photos": []})                             # a failed lookup is retried after 10 min, not a day
+assert len(_n5) == 1 and _st5p["photos"]["e49312"].get("err") is None and "photo" in _st5p["last"]
 json.dump(dict(aircraft_24h=1, window_h=1, updated=int(time.time()), last=_st2["last"],
                farthest=dict(_st2["farthest"], photo=dict(src="javascript:alert(1)", link="https://www.planespotters.net/"))),
           open(_cf, "w"))
@@ -323,6 +328,8 @@ _r = _wl.adsb24(_cf)
 assert _r["last_seen"]["photo"]["src"].startswith("https://t.plnspttrs.net/") and _r["farthest_ever"]["photo"] is None
 assert "https://t.plnspttrs.net" in wsm_web.CSP and "connect-src 'self' https://api.planespotters.net" in wsm_web.CSP
 assert 'id="aLastImg"' in _sh and 'id="aFarCrA"' in _sh and "api.planespotters.net/pub/photos/hex/" in _sh
+assert 'id="aLastNo"' in _sh and 'id="aFarNo"' in _sh and "Counting since" not in _sh   # "no photo" note; hours carry a date
+assert 'span=x=>`${day1(x.t)}, ' in _sh
 _st3 = {}                                                         # the last 24 h under the first card
 _a24.update(_st3, dict(now=_t0, aircraft=[dict(hex="a1", flight="AZU4100", seen=1, lat=-6.0, lon=-39.0, seen_pos=1),
                                          dict(hex="a2", flight="AZU2200", seen=1), dict(hex="a3", flight="GLO1513", seen=1),

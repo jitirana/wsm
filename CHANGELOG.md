@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- Landing page: the busiest and quietest hours carry their date, the "Counting since" line is gone, and an aircraft
+  with no photo on planespotters.net says so under its card instead of leaving an empty space. A failed photo lookup on the Pi (network, timeout) is tried again
+  after 10 minutes instead of counting as "no photo" for a day.
 - Landing page: a route from adsbdb.com is shown only when the aircraft is flying it (near the line between the airports,
   between them and heading for the destination); otherwise "Route: not identified". Flight numbers are reused for other
   legs, which showed e.g. Maceió → Belo Horizonte for an aircraft over Ceará heading east.
