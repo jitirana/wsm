@@ -348,8 +348,10 @@ json.dump(dict(aircraft_24h=1, window_h=1, updated=int(time.time()), day=dict(_d
 assert _wl.adsb24(_cf)["day"]["farthest"]["hex"] is None
 assert 'id="aDayHours"' in _sh and ".hide{display:none!important}" in _sh
 _ra = dict(response=dict(flightroute=dict(callsign="TAM3486",
-          origin=dict(iata_code="GRU", icao_code="SBGR", municipality="São Paulo", name="Guarulhos International"),
-          destination=dict(iata_code="FOR", icao_code="SBFZ", municipality="Fortaleza", name="Pinto Martins"))))
+          origin=dict(iata_code="GRU", icao_code="SBGR", municipality="São Paulo", name="Guarulhos International",
+                      latitude=-23.43, longitude=-46.47),
+          destination=dict(iata_code="FOR", icao_code="SBFZ", municipality="Fortaleza", name="Pinto Martins",
+                           latitude=-3.78, longitude=-38.53))))
 assert _a24.route_from(_ra)["origin"]["iata"] == "GRU" and _a24.route_from(_ra)["destination"]["city"] == "Fortaleza"
 assert _a24.tidy_place("Rio De Janeiro") == "Rio de Janeiro" and _a24.tidy_place("São José Dos Campos") == "São José dos Campos"
 assert _a24.tidy_place("De Kooy") == "De Kooy" and _a24.tidy_place("") is None
@@ -360,11 +362,11 @@ def _rfake(url):
     if url.endswith("/TAM3486"):
         return _ra
     raise OSError("404")
-_st5 = dict(last=dict(flight="TAM3486", hex="e40001"), farthest=dict(flight="346045", hex="346045"))
+_st5 = dict(last=dict(flight="TAM3486", hex="e40001", _lat=-12.0, _lon=-42.0, _trk=30.0), farthest=dict(flight="346045", hex="346045"))
 _a24.attach_routes(_st5, _t0, _rfake)
 assert _st5["last"]["route"]["destination"]["iata"] == "FOR" and _st5["farthest"]["route"] is None and len(_rc) == 1
 _a24.attach_routes(_st5, _t0 + 600, _rfake); assert len(_rc) == 1                       # cached for a day
-_rc.clear(); _st6 = dict(last=dict(flight="TAM03486", hex="e40002"))                    # "TAM03486" -> also "TAM3486"
+_rc.clear(); _st6 = dict(last=dict(flight="TAM03486", hex="e40002", _lat=-12.0, _lon=-42.0))   # "TAM03486" -> also "TAM3486"
 _a24.attach_routes(_st6, _t0, _rfake)
 assert _st6["last"]["route"]["origin"]["iata"] == "GRU" and [u.rsplit("/", 1)[1] for u in _rc] == ["TAM03486", "TAM3486"]
 json.dump(dict(aircraft_24h=1, window_h=1, updated=int(time.time()), last=dict(_st5["last"], ts=_t0),
@@ -372,6 +374,14 @@ json.dump(dict(aircraft_24h=1, window_h=1, updated=int(time.time()), last=dict(_
 _r = _wl.adsb24(_cf)
 assert _r["last_seen"]["route"]["origin"]["city"] == "São Paulo" and _r["farthest_ever"]["route"] is None
 assert 'id="aLastR"' in _sh and 'id="aFarR"' in _sh
+_mcz_cnf = dict(origin=dict(iata="MCZ", lat=-9.51, lon=-35.79), destination=dict(iata="CNF", lat=-19.62, lon=-43.97))
+assert not _a24.route_plausible(dict(_lat=-6.4, _lon=-39.3, _trk=111.0), _mcz_cnf)          # AZU2789 over Ceará: other leg
+_ssa_for = dict(origin=dict(iata="SSA", lat=-12.91, lon=-38.32), destination=dict(iata="FOR", lat=-3.78, lon=-38.53))
+assert _a24.route_plausible(dict(_lat=-7.5, _lon=-38.4, _trk=2.0), _ssa_for)                 # on the way, heading north
+assert not _a24.route_plausible(dict(_lat=-7.5, _lon=-38.4, _trk=182.0), _ssa_for)          # same line, wrong way
+assert _a24.route_plausible(dict(_lat=-7.5, _lon=-38.4), _ssa_for)                           # no track: position only
+assert not _a24.route_plausible(dict(), _ssa_for) and not _a24.route_plausible(dict(_lat=-7.5, _lon=-38.4), None)
+assert "Route: not identified" in _sh
 _pa1 = dict(address=dict(city="Fortaleza", state="Ceará", country="Brazil", country_code="br"))
 assert _a24.place_from(_pa1, -3.7, -38.5) == dict(city="Fortaleza", state="Ceará", country="Brazil", cc="br")
 assert _a24.place_from(dict(error="Unable to geocode"), -4.0, -36.0) == dict(water="Atlantic Ocean")

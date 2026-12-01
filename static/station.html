@@ -180,11 +180,12 @@ function fillRx(ok,r){
  }
  $("aRx").replaceChildren(...L.map((t,i)=>{const e=document.createElement("div");e.textContent=t;
   if(i===0)e.className=!ok||(r&&!r.msg_rate)?"bad":"good";return e}))}
-// scheduled route of the flight number (adsbdb.com via the Pi): "São Paulo (GRU) → Fortaleza (FOR)"
+// scheduled route of the flight number (adsbdb.com via the Pi): "São Paulo (GRU) → Fortaleza (FOR)"; the Pi drops a
+// route that this flight is not flying (flight numbers are reused for other legs): then "Route: not identified"
 function route(id,r){
  const rt=r&&r.route,end=e=>e?`${e.city||e.name||""}${e.iata||e.icao?` (${e.iata||e.icao})`:""}`.trim():"";
  const t=rt&&rt.origin&&rt.destination?end(rt.origin)+" → "+end(rt.destination):"";
- $(id+"R").textContent=t?"Route: "+t:"";$(id+"R").classList.toggle("hide",!t)}
+ $(id+"R").textContent=t?"Route: "+t:(r?"Route: not identified":"");$(id+"R").classList.toggle("hide",!r)}
 const badImg=new Map();                       // thumbnail address -> when it failed (tried again 2 minutes later)
 // no photo from the Pi: ask planespotters.net from this browser (it answers web pages; once per aircraft per visit)
 const photoCache=new Map();
